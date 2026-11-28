@@ -1,0 +1,3 @@
+- [ ] `npm test` passou
+- [ ] `README.en.md` atualizado junto com o `README.md` (se mexeu em um deles)
+- [ ] `CHANGELOG.md` com a entrada em `[Unreleased]`

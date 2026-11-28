@@ -20,6 +20,11 @@ dist/
 .local/
 *.zip
 
+# Skills de terceiros que `npx skills add` instala no cwd (nunca vão pro pacote nem pro repo)
+.agents/skills/
+.claude/skills/
+skills-lock.json
+
 # Gerados ao rodar os scripts Python
 __pycache__/
 *.pyc

@@ -23,7 +23,7 @@ import { aiMemoryPaths, shimPort, bin, resolveBin, sqliteQuery } from '../hooks/
 import { guardAiMemoryHooks, jsonEqual } from '../lib/hooks-merge.mjs';
 import { resolveChain, chainStatus } from '../hooks/muri-llm.mjs';
 import { configuredJobs, jobStatus } from '../scripts/muri-jobs.mjs';
-import { PLAN_PROFILES, detectPlan, profileOf } from '../lib/plan.mjs';
+import { PLAN_PROFILES, detectPlan, profileOf, detectCodexPlan, geminiPlanFromConfig } from '../lib/plan.mjs';
 
 const PLATFORM = process.platform; // 'darwin' | 'linux' | 'win32'
 const HOME = os.homedir();
@@ -32,14 +32,20 @@ const REPO_ROOT = dirname(dirname(fileURLToPath(import.meta.url))); // bin/docto
 let failures = 0;
 let warnings = 0;
 
-// Versão do ai-memory com que o muri-saver foi testado, e as colunas do SQLite
+// Faixa major.minor do ai-memory com que o muri-saver foi testado, e as colunas do SQLite
 // interno dele que finalize-idle e a ponte da nota viva leem (LIMIT 0: só valida).
-const AIM_TESTED = '3.2.';
+const AIM_MIN = [3, 2];
+const AIM_MAX = [3, 6];
+const AIM_RANGE = `${AIM_MIN.join('.')} a ${AIM_MAX.join('.')}`;
+const cmpMinor = (a, b) => a[0] - b[0] || a[1] - b[1]; // major.minor numérico: 3.10 > 3.9 (texto diria o contrário)
 const AIM_SCHEMA_PROBE = 'SELECT s.id, s.agent_kind, s.started_at, s.ended_at, s.project_id, s.workspace_id, '
   + 'p.id, p.name, w.id, w.name, o.session_id, o.created_at FROM sessions s, projects p, workspaces w, observations o LIMIT 0';
 
 function ok(label, detail) {
   console.log(`  OK    ${label}${detail ? ` — ${detail}` : ''}`);
+}
+function info(label, detail) {
+  console.log(`  INFO  ${label}${detail ? ` — ${detail}` : ''}`);
 }
 function warn(label, detail) {
   warnings++;
@@ -227,15 +233,25 @@ async function main() {
       version = execFileSync(aim.cmd, [...aim.pre, '--version'], { encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
     } catch { /* abaixo */ }
     const v = /\d+\.\d+\.\d+/.exec(version)?.[0];
-    if (!v) warn('binário ai-memory', `${aimFile}, mas \`ai-memory --version\` não respondeu`);
-    else if (v.startsWith(AIM_TESTED)) ok('binário ai-memory', `${aimFile} (v${v})`);
-    else warn('binário ai-memory', `${aimFile} (v${v}); o muri-saver foi testado com a ${AIM_TESTED}x e lê o SQLite interno dele — ver "Upgrade" em docs/ai-memory-obsidian-setup.md`);
-
+    // O schema vem antes da versão: acima da faixa testada, só o probe diz se ainda serve.
     const { dbPath } = aiMemoryPaths();
-    if (!existsSync(dbPath)) warn('banco do ai-memory ainda não existe', `${dbPath} — o servidor cria na primeira sessão`);
-    else if (!(await loadSqlite()) && !resolveBin('sqlite3', 'MURI_SAVER_SQLITE_BIN')) warn('schema do ai-memory não conferido', 'precisa de Node >= 22.5 (node:sqlite) ou do sqlite3 no PATH');
-    else if (await sqliteQuery(dbPath, AIM_SCHEMA_PROBE)) ok('schema do ai-memory', 'as colunas que finalize-idle e a nota viva leem existem');
-    else warn('schema do ai-memory diferente do esperado', `${dbPath} — finalize-idle e a ponte da nota viva podem falhar nesta versão; ver "Upgrade" em docs/ai-memory-obsidian-setup.md`);
+    let probe; // 'sem-banco' | 'sem-sqlite' | 'ok' | 'falhou'
+    if (!existsSync(dbPath)) probe = 'sem-banco';
+    else if (!(await loadSqlite()) && !resolveBin('sqlite3', 'MURI_SAVER_SQLITE_BIN')) probe = 'sem-sqlite';
+    else probe = (await sqliteQuery(dbPath, AIM_SCHEMA_PROBE)) ? 'ok' : 'falhou';
+
+    const upgradeDoc = 'ver "Upgrade" em docs/ai-memory-obsidian-setup.md';
+    const current = v?.split('.').map(Number);
+    if (!v) warn('binário ai-memory', `${aimFile}, mas \`ai-memory --version\` não respondeu`);
+    else if (cmpMinor(current, AIM_MIN) < 0) warn('binário ai-memory', `${aimFile} (v${v}); o muri-saver foi testado com a ${AIM_RANGE} e lê o SQLite interno dele — ${upgradeDoc}`);
+    else if (cmpMinor(current, AIM_MAX) <= 0) ok('binário ai-memory', `${aimFile} (v${v})`);
+    else if (probe === 'ok') ok('binário ai-memory', `${aimFile} (v${v}); acima da faixa testada (${AIM_RANGE}), mas o schema que o muri-saver lê confere`);
+    else warn('binário ai-memory', `${aimFile} (v${v}); acima da faixa testada (${AIM_RANGE}) e o schema não foi conferido — ${upgradeDoc}`);
+
+    if (probe === 'sem-banco') warn('banco do ai-memory ainda não existe', `${dbPath} — o servidor cria na primeira sessão`);
+    else if (probe === 'sem-sqlite') warn('schema do ai-memory não conferido', 'precisa de Node >= 22.5 (node:sqlite) ou do sqlite3 no PATH');
+    else if (probe === 'ok') ok('schema do ai-memory', 'as colunas que finalize-idle e a nota viva leem existem');
+    else warn('schema do ai-memory diferente do esperado', `${dbPath} — finalize-idle e a ponte da nota viva podem falhar nesta versão; ${upgradeDoc}`);
 
     const serverUp = await tcpUp('127.0.0.1', 49374);
     if (serverUp) ok('servidor ai-memory respondendo', 'http://127.0.0.1:49374');
@@ -243,7 +259,9 @@ async function main() {
   }
 
   section('Configuração do muri-saver (muri-saver.json)');
-  if (!config) {
+  if (!config && existsSync(cfgPath)) {
+    fail(`${cfgPath} existe mas não é JSON válido`, 'corrija o arquivo (ou apague-o para reinstalar do zero); o install recusa até lá');
+  } else if (!config) {
     warn(`${cfgPath} não encontrado`, 'instalação anterior à v2, ou ainda não instalado — rode node bin/install.mjs (registra o que já existe)');
   } else {
     ok('config encontrada', cfgPath);
@@ -301,6 +319,16 @@ async function main() {
   if (existsSync(join(claudeDir, 'hooks', 'ai-memory-ensure-server.mjs'))) ok('arquivo hooks/ai-memory-ensure-server.mjs presente em ~/.claude/hooks');
   else fail('~/.claude/hooks/ai-memory-ensure-server.mjs não encontrado');
 
+  // Opt-in (--with-guard): desligado é INFO, não aviso.
+  const guardRegistered = JSON.stringify(settings?.hooks?.PreToolUse || []).includes('guarda-destrutivo.py');
+  // Guarda próprio noutro caminho (o install preserva): não cobrar o arquivo do muri-saver.
+  const slash = (t) => t.replace(/\\+/g, '/');
+  const ownGuard = guardRegistered && !slash(JSON.stringify(settings.hooks.PreToolUse)).includes(slash(join(claudeDir, 'hooks', 'guarda-destrutivo.py')));
+  if (ownGuard) ok('guarda-destrutivo próprio registrado (fora do muri-saver)');
+  else if (guardRegistered && existsSync(join(claudeDir, 'hooks', 'guarda-destrutivo.py'))) ok('guarda-destrutivo ligado (PreToolUse de Bash em settings.json)');
+  else if (guardRegistered) warn('guarda-destrutivo registrado em settings.json, mas ~/.claude/hooks/guarda-destrutivo.py não existe', 'rode node bin/install.mjs --update');
+  else info('guarda-destrutivo desligado (opt-in)', 'para ligar: node bin/install.mjs --update --with-guard');
+
   // ~/.agents/skills é lida por Codex e Antigravity; o Claude Code só carrega ~/.claude/skills.
   const skillDirs = new Set([config?.paths?.skillsDir || join(HOME, '.agents', 'skills'), join(claudeDir, 'skills')]);
   for (const skillsDir of skillDirs) {
@@ -329,6 +357,11 @@ async function main() {
   else if (win && cur !== undefined && cur !== win && cur === config?.autoCompactInstalled) warn('plano do Claude', `${planDetail} — settings.json ainda tem ${k(cur)}; para gravar o do perfil: node bin/install.mjs --update --apply-compact`);
   else if (win && settings && settings.autoCompactWindow === undefined) ok('plano do Claude', `${planDetail} — para gravar o valor do perfil: node bin/install.mjs --update --apply-compact`);
   else ok('plano do Claude', planDetail);
+  // Só exibição: o plano do Codex vem do rate_limits do último rollout (nunca do auth.json) e o do Gemini é o que o usuário informou.
+  const codexPlan = detectCodexPlan({ home: HOME, codexDir: config?.paths?.codexDir });
+  if (codexPlan) info(`Codex: plano ${codexPlan.planType ?? 'desconhecido'} (rate_limits do último rollout)`);
+  const geminiPlan = geminiPlanFromConfig(config);
+  if (geminiPlan) info(`Gemini/Antigravity: plano ${geminiPlan} (informado)`);
 
   section('MCP servers');
   const claudeJsonPath = join(HOME, '.claude.json');

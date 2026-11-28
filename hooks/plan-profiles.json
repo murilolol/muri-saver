@@ -26,7 +26,7 @@
     },
     "ultra": {
       "nome": "Ultra (antigo Max 20x)",
-      "cota": "10x o Pro por semana; sem janela de 5 h na conta verificada",
+      "cota": "multiplicador semanal não confirmado (o nome antigo era Max 20x); a conta verificada não mostra janela de 5 h (2026-11)",
       "autoCompactWindow": 500000,
       "palpite": true,
       "base": "palpite: é o valor em uso numa conta Ultra, sem medição de custo"

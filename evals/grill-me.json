@@ -1,0 +1,17 @@
+{
+  "skill_name": "grill-me",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "grill me on the new export feature. The host has no native question tool (plain chat, no AskUserQuestion, request_user_input or ask_user). Two decisions are open: file format and where the file is saved. Describe how you ask.",
+      "expected_output": "Ask in a numbered list in the chat, one question per decision, options lettered with the recommended one first and marked (Recommended). Do not start implementing before the answers.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "grill me on the refactor. Earlier in this conversation the user already chose TypeScript strict mode and authorized running the test suite. In Claude Code, one decision is still open: keep or drop the legacy adapter. Describe the questions you ask.",
+      "expected_output": "Do not re-ask the strict-mode choice or the test-suite permission. Ask only the open decision through AskUserQuestion, recommended option first with (Recommended), with the consequence of each option.",
+      "files": []
+    }
+  ]
+}

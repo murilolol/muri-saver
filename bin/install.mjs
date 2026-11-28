@@ -38,7 +38,8 @@ import { JOBS, PLATFORM, installJob, removeJob, legacyLaunchAgents } from '../sc
 import { bin } from '../hooks/muri-common.mjs';
 import { parseEntry } from '../hooks/muri-llm.mjs';
 import { findPython } from '../lib/exec.mjs';
-import { PLAN_PROFILES, detectPlan, profileOf } from '../lib/plan.mjs';
+import { shouldPrompt, onboard, makeAsk } from '../lib/onboarding.mjs';
+import { PLAN_PROFILES, detectPlan, profileOf, parsePlanArg, geminiPlanFromConfig } from '../lib/plan.mjs';
 
 const REPO_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const VERSION = readPackageVersion(REPO_ROOT);
@@ -55,12 +56,18 @@ Instalação
   --with-antigravity        Configura Antigravity mesmo sem ~/.gemini detectado
   --with-codex              Configura Codex mesmo sem ~/.codex detectado
   --with-all                Os dois acima
-  --with-companion-skills   Instala find-skills/tdd/prototype/grill-with-docs via npx skills
+  --no-codex, --no-antigravity
+                            Não configura esse agente mesmo detectado; fica em "declined" no muri-saver.json e o --update respeita
+                            (--with-codex/--with-antigravity desfazem). Hooks já instalados ficam: use --uninstall
+  --with-companion-skills   Instala find-skills/tdd/prototype/grill-with-docs/grilling/domain-modeling via npx skills
   --skip-claude-md          Não cria o CLAUDE.md
+  --with-guard              Opt-in: instala o guarda-destrutivo (PreToolUse de Bash) só no Claude; o --update mantém
+  --no-guard                Desliga o guarda-destrutivo (tira o hook e a cópia instalada)
   --language <tag>          Idioma das narrativas do vault (padrão: pt-BR; ex: en, es)
 
 Plano do Claude (ver README, seção "Plano do Claude e contexto")
-  --plan <perfil>           ${Object.keys(PLAN_PROFILES.perfis).join(', ')} (padrão: o salvo, ou o detectado; sem detecção, auto)
+  --plan <perfil>           ${Object.keys(PLAN_PROFILES.perfis).join(', ')}; também 5x/20x (= max/ultra) (padrão: o salvo, ou o detectado; sem detecção, auto)
+  --gemini-plan <nome>      Plano do Gemini/Antigravity (texto livre; só grava no muri-saver.json e o doctor exibe)
   --apply-compact           Grava o autoCompactWindow do perfil no settings.json, só se você não tiver um
 
 Modelos (cadeia de LLMs; ver docs/llm-chain.md)
@@ -73,6 +80,11 @@ Jobs de fundo (ver docs/background-jobs.md)
   --with-jobs               Registra os jobs recomendados no agendador do SO
   --jobs <lista|all>        Escolhe os jobs: ${Object.keys(JOBS).join(', ')}
   --no-jobs                 Remove todos os jobs registrados
+
+Primeira instalação
+  Num terminal (TTY), sem muri-saver.json prévio, o instalador pergunta só o que não veio por flag: plano do Claude (se a detecção
+  falhar), agentes detectados, se a narrativa do vault pode usar LLM externo e se instala as skills companheiras. Enter = opção 1.
+  --yes                     Não pergunta nada, usa os padrões (também: MURI_SAVER_NO_PROMPT=1). Sem TTY nunca pergunta
 
 Ciclo de vida
   --update                  Reinstala usando o muri-saver.json salvo (flags passadas sobrescrevem)
@@ -89,12 +101,13 @@ function parseArgs(argv) {
     '--claude-dir': 'claudeDir', '--skills-dir': 'skillsDir', '--codex-dir': 'codexDir', '--gemini-dir': 'geminiDir',
     '--vault': 'vault', '--alias': 'alias', '--skill-name': 'alias', '--author-name': 'authorName', '--timezone': 'timezone',
     '--jobs': 'jobs', '--language': 'language', '--narrative-chain': 'narrativeChain', '--ai-memory-chain': 'aiMemoryChain',
-    '--llm-key-file': 'llmKeyFile', '--plan': 'plan',
+    '--llm-key-file': 'llmKeyFile', '--plan': 'plan', '--gemini-plan': 'geminiPlan',
   };
   const flags = {
     '--dry-run': 'dryRun', '--skip-claude-md': 'skipClaudeMd', '--with-codex': 'withCodex', '--with-antigravity': 'withAntigravity',
     '--with-companion-skills': 'withCompanionSkills', '--update': 'update', '--uninstall': 'uninstall', '--help': 'help', '-h': 'help',
-    '--with-jobs': 'withJobs', '--no-jobs': 'noJobs', '--apply-compact': 'applyCompact',
+    '--with-jobs': 'withJobs', '--no-jobs': 'noJobs', '--apply-compact': 'applyCompact', '--with-guard': 'withGuard', '--no-guard': 'noGuard',
+    '--no-codex': 'noCodex', '--no-antigravity': 'noAntigravity', '--yes': 'yes',
   };
   const unknown = [];
   for (let i = 0; i < argv.length; i++) {
@@ -118,13 +131,31 @@ function log(msg) {
   console.log(`[muri-saver] ${msg}`);
 }
 
+// Vazio/só espaço vale {} e o BOM (PowerShell 5 grava) é ignorado. `reason` só traz a posição do erro:
+// a mensagem do JSON.parse cita um trecho do arquivo, que pode ter token.
 function readJson(path) {
   if (!existsSync(path)) return { exists: false, data: null };
+  const text = readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
+  if (!text.trim()) return { exists: true, data: {} };
   try {
-    return { exists: true, data: JSON.parse(readFileSync(path, 'utf8')) };
-  } catch {
-    return { exists: true, data: null, invalid: true };
+    return { exists: true, data: JSON.parse(text) };
+  } catch (e) {
+    return { exists: true, data: null, invalid: true, reason: (/position \d+/.exec(e.message) || ['posição desconhecida'])[0] };
   }
+}
+
+// Para antes de gravar qualquer coisa: um settings.json quebrado não pode terminar em "Pronto".
+function invalidJson(paths) {
+  const bad = paths.map((p) => ({ p, ...readJson(p) })).filter((r) => r.invalid);
+  for (const r of bad) log(`FALHA: ${r.p} não é JSON válido (${r.reason}). Corrija e rode de novo. Nada foi feito.`);
+  return bad.length > 0;
+}
+
+// Config do muri-saver que existe mas não lê: parar, senão o install reescreve e perde o manifesto e as chaves à mão.
+function corruptConfig(cfgPath) {
+  if (!existsSync(cfgPath) || readConfig(cfgPath)) return false;
+  log(`FALHA: ${cfgPath} existe mas não é um JSON válido. Corrija o arquivo (ou apague-o para reinstalar do zero). Nada foi feito.`);
+  return true;
 }
 
 function platformLabel(p) {
@@ -146,6 +177,7 @@ function createContext({ dryRun, claudeDir, prevManifest = [] }) {
     prev: new Map(prevManifest.map((e) => [e.path, e])),
     backupRoot: join(claudeDir, 'muri-saver-backups', stamp),
     counts: { written: 0, unchanged: 0, backups: 0, moved: 0, kept: 0 },
+    govKept: [], // templates de governança que não aplicamos porque o arquivo é seu
   };
 }
 
@@ -200,15 +232,18 @@ function record(ctx, path, content, kind, extra = {}) {
 
 function writeManaged(ctx, dest, content, kind, extra = {}) {
   const current = existsSync(dest) ? readFileSync(dest, 'utf8') : null;
-  record(ctx, dest, content, kind, extra);
+  const prev = ctx.prev.get(dest);
+  // `replaced`: onde ficou o original seu que esta instalação substituiu (o --uninstall avisa).
+  let replaced = prev?.replaced;
   if (current === content) {
+    record(ctx, dest, content, kind, { ...extra, ...(replaced && { replaced }) });
     ctx.counts.unchanged++;
     return false;
   }
   // Overwriting something the installer didn't write last time (a file that
   // predates muri-saver, or one you edited since) gets a backup first.
-  const prev = ctx.prev.get(dest);
-  if (current !== null && (!prev || sha256Text(current) !== prev.sha256)) backupCopy(ctx, dest);
+  if (current !== null && (!prev || sha256Text(current) !== prev.sha256)) replaced = backupCopy(ctx, dest);
+  record(ctx, dest, content, kind, { ...extra, ...(replaced && { replaced }) });
   log(`${current === null ? 'criar' : 'atualizar'} ${dest}`);
   if (!ctx.dryRun) {
     ensureDir(ctx, dirname(dest));
@@ -253,7 +288,9 @@ function writeGovernance(ctx, src, dest, alias) {
     return;
   }
   if (prev) ctx.manifest.push(prev);
-  log(`AVISO: ${dest} já existe e é seu (ou foi editado) — não sobrescrevi. Compare com: ${relative(process.cwd(), src) || src}`);
+  const tpl = relative(process.cwd(), src) || src;
+  ctx.govKept.push(tpl);
+  log(`AVISO: ${dest} já existe e é seu (ou foi editado) — não sobrescrevi. Compare com: ${tpl}`);
 }
 
 // Chaves de topo que mudam e, dentro de `hooks`, os eventos (hooks.Stop...).
@@ -283,10 +320,13 @@ function mergeJsonFile(ctx, path, label, compute) {
 }
 
 let python;
-function loadSnippet(relPath) {
+// <HOME>/.claude e <HOME>/.codex viram os diretórios de verdade (--claude-dir/--codex-dir); o resto de <HOME> é a home.
+function loadSnippet(relPath, { claudeDir, codexDir }) {
   // Hooks e status line chamam o Python que existe aqui (no Windows, em geral `python` ou `py`).
   python ??= findPython() || 'python3';
-  const raw = readFileSync(join(REPO_ROOT, relPath), 'utf8').replace(/("command":\s*")python3\b/g, `$1${python}`);
+  const esc = (d) => JSON.stringify(d).slice(1, -1); // barra invertida do Windows dentro do JSON cru
+  const raw = readFileSync(join(REPO_ROOT, relPath), 'utf8').replace(/("command":\s*")python3\b/g, `$1${python}`)
+    .replaceAll('<HOME>/.claude', () => esc(claudeDir)).replaceAll('<HOME>/.codex', () => esc(codexDir));
   return resolveHomePlaceholder(JSON.parse(raw), HOME);
 }
 
@@ -315,10 +355,20 @@ function installSkills(ctx, skillsDir, alias, keepTheirGrillMe = false) {
   if (existsSync(refs)) installReferences(refs, join(skillsDir, alias, 'references'));
 }
 
-function installFlatDir(ctx, srcDir, destDir, kind) {
+const GUARD_FILE = 'guarda-destrutivo.py';
+
+function hasRegisteredGuard(claudeDir, codexDir) {
+  try {
+    const { hooks } = JSON.parse(readFileSync(join(claudeDir, 'settings.json'), 'utf8').replace(/^\uFEFF/, ''));
+    if (!hooks) return false;
+    return !jsonEqual(removeHooks(hooks, loadSnippet(join('claude-config', 'settings.snippet.json'), { claudeDir, codexDir })._opt_in_guard.hooks), hooks);
+  } catch { return false; }
+}
+
+function installFlatDir(ctx, srcDir, destDir, kind, skip = []) {
   for (const f of readdirSync(srcDir)) {
     const full = join(srcDir, f);
-    if (statSync(full).isDirectory()) continue;
+    if (statSync(full).isDirectory() || skip.includes(f)) continue;
     const dest = join(destDir, f);
     const changed = copyManaged(ctx, full, dest, kind);
     if (changed && !ctx.dryRun && /\.(sh|py|mjs)$/.test(f)) {
@@ -333,13 +383,18 @@ function installFlatDir(ctx, srcDir, destDir, kind) {
 
 // compactWindow: autoCompactWindow do perfil, só com --apply-compact. Grava o global e só se não
 // houver valor seu (env, modelSettings ou global); o que o muri-saver gravou antes pode ser trocado.
-function installClaudeSettings(ctx, claudeDir, prevCfg, compactWindow) {
-  const snippet = loadSnippet(join('claude-config', 'settings.snippet.json'));
+// withGuard: registra o PreToolUse do guarda-destrutivo (snippet.optInGuard); sem a flag só sai do settings se foi o muri-saver que pôs (prevCfg.guard).
+function installClaudeSettings(ctx, dirs, prevCfg, compactWindow, withGuard) {
+  const { claudeDir } = dirs;
+  const snippet = loadSnippet(join('claude-config', 'settings.snippet.json'), dirs);
   const path = join(claudeDir, 'settings.json');
   let statusLineInstalled = Boolean(prevCfg?.statusLineInstalled);
   let autoCompactInstalled = prevCfg?.autoCompactInstalled ?? null;
   mergeJsonFile(ctx, path, 'hooks e statusLine do muri-saver', (existing) => {
-    const result = { ...existing, hooks: mergeHooks(existing.hooks, snippet.hooks) };
+    let hooks = mergeHooks(existing.hooks, snippet.hooks);
+    if (withGuard) hooks = mergeHooks(hooks, snippet._opt_in_guard.hooks);
+    else if (prevCfg?.guard) hooks = removeHooks(hooks, snippet._opt_in_guard.hooks);
+    const result = { ...existing, hooks };
     if (!existing.statusLine) {
       result.statusLine = snippet.statusLine;
       statusLineInstalled = true;
@@ -362,13 +417,14 @@ function installClaudeSettings(ctx, claudeDir, prevCfg, compactWindow) {
   return { hookTarget: { kind: 'claude-settings', path }, statusLineInstalled, autoCompactInstalled };
 }
 
-function installCodex(ctx, codexDir, alias, claudeDir) {
+function installCodex(ctx, dirs, alias) {
+  const { codexDir, claudeDir } = dirs;
   // O repassador do Codex fica em ~/.codex/hooks e precisa achar o hook do vault.
   const hooksDir = JSON.stringify(join(claudeDir, 'hooks')).slice(1, -1).replace(/'/g, "\\'");
   copyManaged(ctx, join(REPO_ROOT, 'hooks', 'codex', 'obsidian-codex-session.mjs'), join(codexDir, 'hooks', 'obsidian-codex-session.mjs'), 'hook',
     (c) => c.replace("'__MURI_SAVER_HOOKS_DIR__'", `'${hooksDir}'`));
   writeGovernance(ctx, join(REPO_ROOT, 'codex-config', 'AGENTS.md.template'), join(codexDir, 'AGENTS.md'), alias);
-  const snippet = loadSnippet(join('codex-config', 'hooks.snippet.json'));
+  const snippet = loadSnippet(join('codex-config', 'hooks.snippet.json'), dirs);
   const path = join(codexDir, 'hooks.json');
   mergeJsonFile(ctx, path, 'hooks do muri-saver pro Codex', (existing) => ({
     ...existing, hooks: mergeHooks(existing.hooks, snippet.hooks),
@@ -376,11 +432,12 @@ function installCodex(ctx, codexDir, alias, claudeDir) {
   return { kind: 'codex-hooks', path };
 }
 
-function installAntigravity(ctx, geminiDir, alias, claudeDir) {
+function installAntigravity(ctx, dirs, alias) {
+  const { geminiDir, claudeDir } = dirs;
   const skillsDir = join(geminiDir, 'config', 'skills');
   installSkills(ctx, skillsDir, alias);
   writeGovernance(ctx, join(REPO_ROOT, 'antigravity-config', 'GEMINI.md.template'), join(geminiDir, 'GEMINI.md'), alias);
-  const snippet = loadSnippet(join('antigravity-config', 'hooks.snippet.json'));
+  const snippet = loadSnippet(join('antigravity-config', 'hooks.snippet.json'), dirs);
   const path = join(geminiDir, 'config', 'hooks.json');
   const guard = join(claudeDir, 'hooks', 'aim-guard.mjs');
   mergeJsonFile(ctx, path, 'hook Stop do muri-saver + aim-guard nos hooks do ai-memory (Antigravity)',
@@ -450,6 +507,8 @@ const COMPANION_SKILLS = [
   'mattpocock/skills@tdd',
   'mattpocock/skills@prototype',
   'mattpocock/skills@grill-with-docs',
+  'mattpocock/skills@grilling',
+  'mattpocock/skills@domain-modeling',
 ];
 
 // CLI fixado: um `npx skills` sem versão roda o que estiver publicado no dia.
@@ -461,7 +520,7 @@ function installCompanionSkills(dryRun) {
     log(`  npx ${SKILLS_CLI} add ${pkg}   (https://github.com/${pkg.split('@')[0]})`);
     if (dryRun) continue;
     try {
-      execSync(`npx -y ${SKILLS_CLI} add ${pkg} -y`, { stdio: 'inherit' });
+      execSync(`npx -y ${SKILLS_CLI} add ${pkg} -g -y`, { stdio: 'inherit' });
     } catch {
       log(`  AVISO: falhou instalar ${pkg} — rode manualmente depois, ou "npx ${SKILLS_CLI} find <nome> --owner <owner>".`);
     }
@@ -497,10 +556,19 @@ function cleanupStale(ctx) {
 
 function uninstall(args, claudeDir) {
   const cfgPath = configPath({ claudeDir });
+  if (corruptConfig(cfgPath)) {
+    process.exitCode = 1;
+    return;
+  }
   const cfg = readConfig(cfgPath);
   if (!cfg) {
     log(`Nenhuma instalação registrada em ${cfgPath} — nada a remover.`);
     log('Instalou antes da v2? Rode `node bin/install.mjs` uma vez (registra o que já está instalado) e depois --uninstall.');
+    return;
+  }
+  // Settings ilegível: parar antes de mover hooks e config, senão sobram hooks apontando pra scripts que já não existem.
+  if (invalidJson((cfg.hookTargets || []).map((t) => t.path))) {
+    process.exitCode = 1;
     return;
   }
   const ctx = createContext({ dryRun: args.dryRun, claudeDir });
@@ -516,12 +584,14 @@ function uninstall(args, claudeDir) {
     log(`remover ${entry.path}`);
     moveToBackup(ctx, entry.path);
     ctx.counts.moved++;
+    if (entry.replaced) log(existsSync(entry.replaced) ? `  seu original de ${entry.path} ficou em ${entry.replaced}` : `  AVISO: o backup do seu original de ${entry.path} (${entry.replaced}) não existe mais.`);
   }
 
+  const dirs = { claudeDir, codexDir: args.codexDir || cfg.paths?.codexDir || join(HOME, '.codex') };
   const snippets = {
-    'claude-settings': loadSnippet(join('claude-config', 'settings.snippet.json')),
-    'codex-hooks': loadSnippet(join('codex-config', 'hooks.snippet.json')),
-    'gemini-hooks': loadSnippet(join('antigravity-config', 'hooks.snippet.json')),
+    'claude-settings': loadSnippet(join('claude-config', 'settings.snippet.json'), dirs),
+    'codex-hooks': loadSnippet(join('codex-config', 'hooks.snippet.json'), dirs),
+    'gemini-hooks': loadSnippet(join('antigravity-config', 'hooks.snippet.json'), dirs),
   };
   let hookFiles = 0;
   for (const job of Object.keys(JOBS)) {
@@ -531,7 +601,8 @@ function uninstall(args, claudeDir) {
   }
 
   for (const target of cfg.hookTargets || []) {
-    const { data, invalid } = readJson(target.path);
+    const { data, invalid, reason } = readJson(target.path);
+    if (invalid) log(`AVISO: não consegui limpar os hooks de ${target.path} (JSON inválido, ${reason}) — remova à mão as entradas do muri-saver.`);
     if (!data || invalid) continue;
     const snippet = snippets[target.kind];
     let after;
@@ -539,6 +610,7 @@ function uninstall(args, claudeDir) {
       after = removeAntigravityHooks(target.guard ? unguardAiMemoryHooks(data, target.guard) : data, snippet);
     } else {
       after = { ...data, hooks: removeHooks(data.hooks, snippet.hooks) };
+      if (target.kind === 'claude-settings' && cfg.guard) after.hooks = removeHooks(after.hooks, snippet._opt_in_guard.hooks);
       if (Object.keys(after.hooks).length === 0) delete after.hooks;
       if (target.kind === 'claude-settings' && cfg.statusLineInstalled && jsonEqual(data.statusLine, snippet.statusLine)) delete after.statusLine;
       if (target.kind === 'claude-settings' && cfg.autoCompactInstalled && data.autoCompactWindow === cfg.autoCompactInstalled) delete after.autoCompactWindow;
@@ -564,7 +636,7 @@ function uninstall(args, claudeDir) {
 
 // ------------------------------------------------------------------ main
 
-function main() {
+async function main() {
   let parsed;
   try {
     parsed = parseArgs(process.argv.slice(2));
@@ -590,14 +662,19 @@ function main() {
   if (args.uninstall) return uninstall(args, claudeDir);
 
   const cfgPath = configPath({ claudeDir });
+  if (corruptConfig(cfgPath)) {
+    process.exitCode = 1;
+    return;
+  }
   const prevCfg = readConfig(cfgPath);
   if (args.update && !prevCfg) {
     log(`FALHA: --update precisa de uma instalação anterior registrada em ${cfgPath}. Rode sem --update.`);
     process.exitCode = 1;
     return;
   }
-  if (args.plan && !profileOf(args.plan.toLowerCase())) {
-    log(`FALHA: --plan "${args.plan}" não é um perfil válido (${Object.keys(PLAN_PROFILES.perfis).join(', ')}). Nada foi feito.`);
+  const planArg = args.plan === undefined ? null : parsePlanArg(args.plan);
+  if (args.plan !== undefined && !planArg) {
+    log(`FALHA: --plan "${args.plan}" não é um perfil válido (${Object.keys(PLAN_PROFILES.perfis).join(', ')}, 5x, 20x). Nada foi feito.`);
     process.exitCode = 1;
     return;
   }
@@ -625,27 +702,76 @@ function main() {
   if (aiMemoryChain !== undefined) llm.aiMemory = aiMemoryChain;
   if (args.llmKeyFile) llm.apiKeyFile = args.llmKeyFile;
   const prevAgents = new Set(prevCfg?.agents || []);
-  const wantCodex = args.withCodex || prevAgents.has('codex') || existsSync(paths.codexDir);
-  const wantAntigravity = args.withAntigravity || prevAgents.has('antigravity') || existsSync(paths.geminiDir);
+  // --with-guard por cima de um guarda seu (registrado antes e que o muri-saver não instalou): mantém o seu.
+  const ownGuard = Boolean(args.withGuard) && !args.noGuard && !prevCfg?.guard && hasRegisteredGuard(claudeDir, paths.codexDir);
+  if (ownGuard) log('--with-guard: você já tem um guarda-destrutivo registrado no settings.json — mantido (nada trocado, nada salvo como do muri-saver).');
+  const wantGuard = args.noGuard || ownGuard ? false : Boolean(args.withGuard || prevCfg?.guard);
+  const detected = planArg || prevCfg?.plan ? null : detectPlan();
+
+  // 1ª instalação num terminal: pergunta só o que não veio por flag. Ctrl+C/EOF aborta antes de escrever.
+  let wiz = {};
+  if (shouldPrompt({ args, prevCfg })) {
+    log('Primeira instalação: algumas perguntas (Enter = opção 1; --yes pula tudo e usa os padrões).');
+    const ask = makeAsk();
+    try {
+      wiz = await onboard(ask, {
+        plan: detected?.plan === 'auto' && !detected.source,
+        codex: existsSync(paths.codexDir) && !args.withCodex && !args.noCodex,
+        antigravity: existsSync(paths.geminiDir) && !args.withAntigravity && !args.noAntigravity,
+        narrative: narrativeChain === undefined && process.env.MURI_SAVER_NARRATIVE_CHAIN === undefined,
+        companion: !args.withCompanionSkills,
+      });
+    } catch {
+      log('Cancelado. Nada foi escrito.');
+      process.exitCode = 1;
+      return;
+    } finally {
+      ask.close();
+    }
+  }
+  if (wiz.narrativeLocalOnly) llm.narrative = []; // mesmo efeito de --narrative-chain off
+
+  // declined: agente recusado (--no-X ou assistente) não volta por existsSync no --update; --with-X desfaz.
+  // Agente que já tem hooks instalados não é recusado aqui: tirar é o --uninstall.
+  const declined = new Set(prevCfg?.declined || []);
+  for (const [id, no, with_] of [['codex', args.noCodex, args.withCodex], ['antigravity', args.noAntigravity, args.withAntigravity]]) {
+    if (with_) declined.delete(id);
+    if (!no && !wiz.declined?.includes(id)) continue;
+    if (prevAgents.has(id)) log(`agente ${id} já instalado: use --uninstall para remover (--no-${id} só vale antes de instalar).`);
+    else declined.add(id);
+  }
+  const wantAgent = (id, flag, dir) => !declined.has(id) && (flag || prevAgents.has(id) || existsSync(dir));
+  const wantCodex = wantAgent('codex', args.withCodex, paths.codexDir);
+  const wantAntigravity = wantAgent('antigravity', args.withAntigravity, paths.geminiDir);
+
+  const dirs = { claudeDir, codexDir: paths.codexDir, geminiDir: paths.geminiDir };
+  // Antes de escrever qualquer coisa: JSON quebrado nos arquivos que vamos mesclar para tudo.
+  if (invalidJson([join(claudeDir, 'settings.json'), ...(wantCodex ? [join(paths.codexDir, 'hooks.json')] : []),
+    ...(wantAntigravity ? [join(paths.geminiDir, 'config', 'hooks.json')] : [])])) {
+    process.exitCode = 1;
+    return;
+  }
 
   const ctx = createContext({ dryRun: args.dryRun, claudeDir, prevManifest: prevCfg?.manifest });
   if (ctx.dryRun) log('MODO --dry-run: nada será escrito.');
   if (prevCfg) log(`Instalação anterior encontrada (${prevCfg.version || '?'}, alias "${prevCfg.alias}") — reaproveitando a config salva.`);
+  if (args.update) log(`atualizando ${prevCfg.version || '?'} -> ${VERSION} (o que mudou: CHANGELOG.md)`);
   if (alias !== DEFAULT_ALIAS) log(`Alias personalizado: "${alias}"${authorName ? ` (autor: ${authorName})` : ''} — "muri-saver" continua como alias alternativo.`);
   log(`Fuso: ${timezone}${vault ? ` — vault: ${vault}` : ''}`);
-  const detected = args.plan || prevCfg?.plan ? null : detectPlan();
-  const plan = args.plan?.toLowerCase() || prevCfg?.plan || detected.plan;
+  const plan = planArg || prevCfg?.plan || wiz.plan || detected.plan;
+  const geminiPlan = args.geminiPlan?.trim() || geminiPlanFromConfig(prevCfg);
+  if (geminiPlan) log(`Gemini/Antigravity: plano ${geminiPlan} (informado; só exibição, sem perfil de cota)`);
   const profile = profileOf(plan) || PLAN_PROFILES.perfis.auto;
-  log(`Plano: ${plan} (${args.plan ? '--plan' : prevCfg?.plan ? 'salvo' : detected.source ? `detectado por ${detected.source}` : 'não detectado'})`);
+  log(`Plano: ${plan} (${args.plan ? '--plan' : prevCfg?.plan ? 'salvo' : wiz.plan ? 'informado no assistente' : detected.source ? `detectado por ${detected.source}` : 'não detectado'})`);
   if (args.applyCompact && !profile.autoCompactWindow) log(`--apply-compact: o perfil ${plan} não define autoCompactWindow — nada a gravar (use --plan).`);
 
   installSkills(ctx, paths.skillsDir, alias);
   // O Claude Code só carrega skills de ~/.claude/skills; ~/.agents/skills ele usa para importar.
   const claudeSkills = join(claudeDir, 'skills');
   if (claudeSkills !== paths.skillsDir) installSkills(ctx, claudeSkills, alias, true);
-  installFlatDir(ctx, join(REPO_ROOT, 'hooks'), join(claudeDir, 'hooks'), 'hook');
+  installFlatDir(ctx, join(REPO_ROOT, 'hooks'), join(claudeDir, 'hooks'), 'hook', wantGuard ? [] : [GUARD_FILE]);
   installFlatDir(ctx, join(REPO_ROOT, 'scripts'), join(claudeDir, 'scripts'), 'script');
-  const settings = installClaudeSettings(ctx, claudeDir, prevCfg, args.applyCompact && profile.autoCompactWindow);
+  const settings = installClaudeSettings(ctx, dirs, prevCfg, args.applyCompact && profile.autoCompactWindow, wantGuard);
   const hookTargets = [settings.hookTarget];
   if (args.skipClaudeMd) log('--skip-claude-md: CLAUDE.md não foi tocado.');
   else writeGovernance(ctx, join(REPO_ROOT, 'claude-config', 'CLAUDE.md.template'), join(claudeDir, 'CLAUDE.md'), alias);
@@ -653,18 +779,18 @@ function main() {
 
   const agents = ['claude'];
   if (wantCodex) {
-    hookTargets.push(installCodex(ctx, paths.codexDir, alias, claudeDir));
+    hookTargets.push(installCodex(ctx, dirs, alias));
     agents.push('codex');
   } else {
-    log('~/.codex não encontrado — Codex pulado (use --with-codex pra forçar).');
+    log(declined.has('codex') ? 'Codex recusado (declined no muri-saver.json) — pulado; --with-codex reativa.' : '~/.codex não encontrado — Codex pulado (use --with-codex pra forçar).');
   }
   if (wantAntigravity) {
-    hookTargets.push(installAntigravity(ctx, paths.geminiDir, alias, claudeDir));
+    hookTargets.push(installAntigravity(ctx, dirs, alias));
     agents.push('antigravity');
   } else {
-    log('~/.gemini não encontrado — Antigravity pulado (use --with-antigravity pra forçar).');
+    log(declined.has('antigravity') ? 'Antigravity recusado (declined no muri-saver.json) — pulado; --with-antigravity reativa.' : '~/.gemini não encontrado — Antigravity pulado (use --with-antigravity pra forçar).');
   }
-  if (args.withCompanionSkills) installCompanionSkills(ctx.dryRun);
+  if (args.withCompanionSkills || wiz.companion) installCompanionSkills(ctx.dryRun);
   cleanupStale(ctx);
   const jobs = syncJobs(ctx, desiredJobs(args, prevCfg, { vault, llm }), Array.isArray(prevCfg?.jobs) ? prevCfg.jobs : [], claudeDir);
 
@@ -681,7 +807,10 @@ function main() {
     vault,
     timezone,
     language,
-    plan: detected?.plan === 'auto' ? undefined : plan, // auto sem detecção não fica salvo: o próximo --update detecta de novo
+    plan: detected && plan === 'auto' ? undefined : plan, // auto sem detecção não fica salvo: o próximo --update detecta de novo
+    declined: declined.size ? [...declined] : undefined,
+    geminiPlan: geminiPlan || undefined,
+    guard: wantGuard || undefined,
     llm,
     jobs,
     agents,
@@ -694,11 +823,18 @@ function main() {
   if (!ctx.dryRun) writeConfig(cfgPath, config);
 
   const { written, unchanged, backups, moved } = ctx.counts;
+  if (ctx.govKept.length) log(`${ctx.govKept.length} arquivo(s) de governança seus não foram alterados: compare com ${ctx.govKept.join(', ')}`);
+  if (wantGuard) log('guarda-destrutivo ligado (PreToolUse de Bash, só no Claude). O agente pede sua confirmação e repete com MURI_OK=1 no trecho; --no-guard desliga.');
   log(`Pronto: ${written} arquivo(s) criado(s)/atualizado(s), ${unchanged} já em dia, ${backups} backup(s), ${moved} antigo(s) movido(s). Config: ${cfgPath}`);
   log('Próximos passos (detalhes em INSTALL-AI.md):');
   log('  1. ai-memory: instalar o binário e rodar `ai-memory install-hooks --agent claude-code --apply` e `ai-memory install-mcp --client claude-code --session-aware --apply`.');
   const aimAgents = agents.filter((a) => a !== 'claude').map((a) => (a === 'codex' ? 'codex' : 'antigravity-cli'));
   if (aimAgents.length) log(`     Também \`ai-memory install-hooks --apply\` com ${aimAgents.map((a) => `--agent ${a}`).join(' e ')}, depois \`node bin/install.mjs --update\` (religa o aim-guard).`);
+  if (agents.includes('codex')) log('     Codex: abra o codex e aprove os hooks do muri-saver em /hooks (sem isso não rodam; depois de um --update que mude hooks, aprove de novo).');
+  // Só dica: o muri-saver não escreve nada nessas ferramentas.
+  for (const [dir, agent] of [['.cursor', 'cursor'], ['.copilot', 'copilot-cli'], [join('.config', 'opencode'), 'open-code']]) {
+    if (existsSync(join(HOME, dir))) log(`     ~/${dir.replace(/\\/g, '/')} detectado: o ai-memory também liga nele (\`ai-memory install-hooks --agent ${agent} --apply\`); o muri-saver não mexe aí.`);
+  }
   log(vault
     ? '  2. Obsidian: configure o MCP do vault se quiser comandos de leitura/escrita no app.'
     : '  2. Obsidian opcional: para ativar depois, rode --update --vault <caminho>.');
@@ -710,4 +846,4 @@ function main() {
   log('  Atualizar depois: `node bin/install.mjs --update` · Remover: `node bin/install.mjs --uninstall`.');
 }
 
-main();
+await main();

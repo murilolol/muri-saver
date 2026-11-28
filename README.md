@@ -1,7 +1,7 @@
 <!-- gerado:banner -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/banner-escuro.svg">
-  <img src="assets/readme/banner-claro.svg" width="100%" alt="muri-saver · Menos cota, nenhum contexto perdido e um diário de tudo. 3 agentes, 3 plataformas, 0 dependências, 93 testes.">
+  <img src="assets/readme/banner-claro.svg" width="100%" alt="muri-saver · Menos cota, nenhum contexto perdido e um diário de tudo. 3 agentes, 3 plataformas, 0 dependências, 167 testes.">
 </picture>
 <!-- /gerado:banner -->
 
@@ -18,16 +18,15 @@
   <a href="CHANGELOG.md">Versões</a>
 </p>
 
-Kit de governança, memória e registro para agentes de código. Gasta menos cota, não deixa o contexto evaporar entre sessões e transforma cada sessão numa nota legível no Obsidian. Funciona no **Claude Code**, no **Codex** e no **Antigravity**, em macOS, Linux e Windows, com um instalador em Node e nenhuma dependência.
+Kit de governança, memória e registro para agentes de código. Gasta menos cota, não deixa o contexto evaporar entre sessões e transforma cada sessão numa nota legível no Obsidian. O **Claude Code** recebe o conjunto completo; o **Codex** e o **Antigravity** recebem a governança, as skills e a nota viva ([matriz por agente e sistema](docs/agents.md)). Roda em macOS, Linux e Windows, com um instalador em Node e nenhuma dependência.
 
 **Instalar em 1 minuto.** Precisa de Node 18+ e Python 3; ai-memory e Obsidian são opcionais; 0 dependências npm.
 
 ```bash
-git clone https://github.com/murilolol/muri-saver.git && cd muri-saver
-node bin/install.mjs --dry-run      # mostra o que faria, não escreve nada
+npx github:murilolol/muri-saver install && npx github:murilolol/muri-saver doctor
 ```
 
-Opções e próximos passos em [Instalar](#instalar).
+Isso instala no Claude Code e também no Codex e no Antigravity se `~/.codex` ou `~/.gemini` existir (recuse com `--no-codex`/`--no-antigravity`), **mescla** as suas configs e faz backup do que sobrescrever. Quer ver antes? Acrescente `--dry-run` (não escreve nada); `--with-all` força os três. Opções e próximos passos em [Instalar](#instalar).
 
 > [!NOTE]
 > Os números deste README vêm do uso real do autor e servem de diagnóstico, não de benchmark. Meça a sua rotina com `node bin/cli.mjs report` e `node bin/cli.mjs audit`. As capturas do vault usam dados fictícios de [`examples/vault/`](examples/vault/).
@@ -104,6 +103,12 @@ A narrativa e a consolidação usam uma [cadeia de modelos](docs/llm-chain.md) q
 
 <br clear="right">
 
+## Privacidade
+
+- **Fica na sua máquina:** o dump de cada turno, as notas do vault, o `muri-saver.json` e os logs. Segredos são mascarados antes de qualquer gravação e antes de o texto sair da máquina (chaves de Anthropic, OpenAI, Google, AWS, GitHub, GitLab, Stripe e npm, JWT, `Bearer`, `chave=valor` genérico e senha em URL). A máscara é por padrão de texto: um segredo sem formato reconhecível não é pego.
+- **Vai para um LLM externo, por padrão:** a narrativa (a cada 15 minutos e no fim da sessão) envia o transcript já mascarado para a cadeia de modelos, que usa o Gemini via `agy` (Antigravity, plano Google) e, no fim da lista, a API do Gemini. A consolidação do ai-memory usa a API do Gemini e o `agy`. Por padrão nada disso gasta a cota do Claude. O que cada provedor faz com o conteúdo depende dos termos dele (veja os [termos da API do Gemini](https://ai.google.dev/gemini-api/terms) e os do seu plano Google), não deste projeto.
+- **Como desligar:** `node bin/install.mjs --update --narrative-chain off` deixa o vault só com o dump local, sem LLM externo (é a opção "só dump local" do assistente da primeira instalação); `node bin/cli.mjs llm off` deixa o ai-memory só capturando. Detalhes em [Cadeia de LLMs](docs/llm-chain.md). Para reportar uma falha de segurança, veja o [`SECURITY.md`](SECURITY.md).
+
 ## Onde a cota vai
 
 <!-- gerado:cota -->
@@ -121,20 +126,20 @@ Daí a status line que mede o contexto contra o ponto de compactação, o guarda
 
 **A janela vem do modelo, não do plano.** Os modelos mais novos rodam com 1M de contexto em qualquer plano pago; outros têm 500K ou 200K. O ponto em que o Claude Code compacta vem do `autoCompactWindow` do seu `settings.json` (sem ele, perto de 967k num modelo de 1M). **O plano define a cota:**
 
-| Plano | Cota de 5 horas | Cota semanal |
-|---|---|---|
-| Pro | 1x | 1x |
-| Max (antigo Max 5x) | 5x o Pro | 5x o Pro |
-| Ultra (antigo Max 20x) | não tem, na conta verificada | 10x o Pro |
-| Team | 1,25x (Standard) ou 6,25x (Premium) o Pro | por membro |
-| Enterprise e API | uso pago por token | — |
+| Plano | Cota de 5 horas | Cota semanal | Base do `autoCompactWindow` |
+|---|---|---|---|
+| Pro | 1x | 1x | medido (250k) |
+| Max (antigo Max 5x) | 5x o Pro | 5x o Pro | palpite |
+| Ultra (antigo Max 20x) | a conta verificada não mostra janela de 5h (2026-11); a status line mostra se a sua mostra | multiplicador não confirmado | palpite |
+| Team | 1,25x (Standard) ou 6,25x (Premium) o Pro | por membro | palpite |
+| Enterprise e API | uso pago por token | — | palpite |
 
-Os nomes mudaram em 30/10/2026: o Max 5x virou Max e o Max 20x virou Ultra.
+Os nomes mudaram em 30/10/2026: o Max 5x virou Max e o Max 20x virou Ultra. **ChatGPT/Codex e Gemini/Antigravity:** o plano é só exibido (o `doctor` lê o do Codex nos rollouts, e `--gemini-plan` registra o do Gemini); não há perfil de cota para eles, e a governança vale igual.
 
-**O que o perfil ajusta:** um número só, o `autoCompactWindow` (Pro 250k, Max 400k, Ultra 500k, Team 250k, Enterprise 300k, API 250k; os valores ficam em [`hooks/plan-profiles.json`](hooks/plan-profiles.json)). Os avisos do guarda e as cores da status line ficam em 70% e 90% do ponto de compactação, em qualquer perfil. O instalador detecta o plano (`claude auth status`) e o grava no `muri-saver.json`; o valor só vai para o `settings.json` com `--apply-compact`, e nunca por cima de um seu. O `doctor` mostra o perfil salvo e o detectado.
+**O que o perfil ajusta:** um número só, o `autoCompactWindow` (Pro 250k, Max 400k, Ultra 500k, Team 250k, Enterprise 300k, API 250k; os valores ficam em [`hooks/plan-profiles.json`](hooks/plan-profiles.json)). Os avisos do guarda e as cores da status line ficam em 70% e 90% do ponto de compactação, em qualquer perfil. O instalador detecta o plano do Claude e o grava no `muri-saver.json`; o valor só vai para o `settings.json` com `--apply-compact`, e nunca por cima de um seu. O `doctor` mostra o perfil salvo e o detectado.
 
 ```bash
-node bin/install.mjs --update --plan pro --apply-compact
+node bin/install.mjs --update --plan pro --apply-compact   # também vale 5x ou 20x no lugar do nome
 ```
 
 Só o 250k tem base medida: veio da análise de 30 dias acima, feita num plano menor. Os outros valores são palpites até haver medição (`node bin/cli.mjs report` por uma ou duas semanas em cada plano). Um turno acima de 250k custa cerca de 2,5 vezes um de 100 a 150k em qualquer plano; o plano maior só dá mais cota para gastar.
@@ -155,21 +160,44 @@ Cada número virou uma regra curta na governança: memória antes de reler, text
 
 ## Instalar
 
+Escolha o quanto quer instalar:
+
+| Você quer | Comando | O que vem |
+|---|---|---|
+| **Só a skill** | `npx -y skills@1.7.4 add murilolol/muri-saver --skill muri-saver -g` | A skill, sem hooks, status line, guarda, nota viva nem os scripts de delegação e relatório que ela cita. A `grill-me` também vale sozinha |
+| **Governança completa** | `npx github:murilolol/muri-saver install` | Skills, hooks, status line, guarda de contexto, governança e nota viva (Claude Code) |
+| **Plugin do Claude Code** | `/plugin marketplace add murilolol/muri-saver` e depois `/plugin install muri-saver@muri-saver` | As skills `muri-saver` e `grill-me`, **sem hooks** (o plugin também expõe os executáveis de `bin/` no PATH do Bash) |
+| **Plugin do Codex** | `codex plugin marketplace add murilolol/muri-saver && codex plugin add muri-saver@muri-saver` | Só as skills, **sem hooks** (validado no codex-cli 0.171.0; o primeiro comando só registra o marketplace) |
+
+O plugin não traz hooks nem jobs: eles vêm do instalador. Para atualizar cada forma, veja [Atualizar por canal](INSTALL.md#atualizar-por-canal).
+
 ```bash
 git clone https://github.com/murilolol/muri-saver.git
 cd muri-saver
 node bin/install.mjs --dry-run      # mostra o que faria, não escreve nada
-node bin/install.mjs --with-all     # Claude Code + Codex + Antigravity
+node bin/install.mjs                # Claude Code + Codex/Antigravity se ~/.codex ou ~/.gemini existir
+node bin/install.mjs --with-all     # força os três
 node bin/doctor.mjs                 # confere tudo, só leitura
 ```
 
-Sem clonar: `npx github:murilolol/muri-saver install --with-all` (nos comandos abaixo, troque `node bin/install.mjs` por `npx github:murilolol/muri-saver install` e `node bin/cli.mjs` por `npx github:murilolol/muri-saver`). Depois, ligue o que quiser:
+Sem clonar: `npx github:murilolol/muri-saver install` (nos comandos abaixo, troque `node bin/install.mjs` por `npx github:murilolol/muri-saver install` e `node bin/cli.mjs` por `npx github:murilolol/muri-saver`). Na primeira instalação, num terminal, o instalador pergunta só o que não veio por flag (plano, agentes detectados, se a narrativa pode usar LLM externo, skills companheiras); `--yes` silencia as perguntas. Se ele detectou Codex e você aceitou, abra o `codex` e **aprove os hooks do muri-saver em `/hooks`**: sem a aprovação eles não rodam. Depois, ligue o que quiser:
 
 ```bash
 node bin/install.mjs --update --vault "/caminho/do/seu/vault"   # toda sessão vira nota no Obsidian
 node bin/cli.mjs llm chain && node bin/cli.mjs llm tune          # ai-memory pela cadeia de modelos
 node bin/install.mjs --update --with-jobs                         # jobs de fundo
 ```
+
+**Guarda-destrutivo (opt-in):** `node bin/install.mjs --update --with-guard` registra no Claude Code um hook que nega `rm` recursivo com `-f`, `git push` forçado, `git reset --hard` e parecidos; com o seu OK, repita o comando com o prefixo `MURI_OK=1`. É um freio contra acidente, não uma fronteira de segurança. `--no-guard` desliga, e o `doctor` mostra se está ligado.
+
+<details>
+<summary>Como fica a saída do instalador e do doctor</summary>
+
+<img src="assets/terminal-install.svg" width="100%" alt="Saída de node bin/install.mjs: arquivos copiados, hooks mesclados, plano detectado e próximos passos">
+
+<img src="assets/terminal-doctor.svg" width="100%" alt="Saída de node bin/doctor.mjs: OK, AVISO e FALHA por item do ambiente">
+
+</details>
 
 Abra uma sessão nova e diga `muri-saver: revise este projeto gastando menos contexto`. O [ai-memory](https://github.com/akitaonrails/ai-memory) é um programa à parte ([como instalar](docs/ai-memory-obsidian-setup.md)); o Obsidian é opcional. Vai instalar com ajuda de uma IA? Mande o link deste repositório e peça para seguir o [`INSTALL-AI.md`](INSTALL-AI.md).
 
@@ -182,9 +210,10 @@ Configurações existentes são **mescladas**, nunca substituídas; o que o inst
 | **Governança** (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`) | toda sessão | Regras curtas: memória primeiro, contexto × cota, delegação, logs, git |
 | **Skill `muri-saver`** | sob demanda | Economia agressiva: não reler, paralelizar, sessões curtas |
 | **Status line, guarda e notificação** | sempre (Claude Code) | Contexto, cache e cota à vista; retomada cara barrada |
+| **Guarda-destrutivo** (opt-in, `--with-guard`) | todo comando Bash (Claude Code) | Freio contra `rm -rf`, `git push --force` e afins; não é fronteira de segurança |
 | **Nota viva no Obsidian** | todo turno e no fim | Dump local na hora e narrativa por LLM num processo à parte |
 | **Cadeia de LLMs** | narrativa e ai-memory | Troca de modelo sozinha em limite ou erro, fora da cota do Claude |
-| **Delegação** | quando vale a pena | Leitura e pesquisa no Gemini, revisão e implementação no Codex, na cota deles |
+| **Delegação** | opcional, sob pedido; precisa das CLIs `agy` (Antigravity) e `codex` instaladas e logadas | Leitura e pesquisa no Gemini, revisão e implementação no Codex, na cota deles |
 | **Jobs de fundo** | agendador do sistema | Sessões ociosas, fila do ai-memory, backfill e relatório semanal; param sozinhos |
 | **Relatório, auditoria e ingestor** | sob demanda | Quanto da cota foi para onde, chamadas repetidas e histórico antigo importado |
 
@@ -232,7 +261,7 @@ Se a cadeia inteira estiver em cooldown, a nota fica com o dump e ganha a narrat
 
 O muri-saver traz duas skills próprias, `muri-saver` e `grill-me`. As outras são de terceiros: instale cada uma direto da fonte (o `find-skills` ajuda) para receber as atualizações do autor. No Claude Code, eu desligo o que não uso com `skillOverrides` no `settings.json`, para a lista de skills não pesar no contexto ([como](docs/skills-companion.md#podar-o-que-você-não-usa-skilloverrides)). A minha skill de vídeo e essa stack, com crédito a cada autor, estão em [murilolol/muri-skills](https://github.com/murilolol/muri-skills).
 
-A lista curada das companheiras, com instalação, créditos e a colisão do `prototype`, fica em [`docs/skills-companion.md`](docs/skills-companion.md); o `--with-companion-skills` instala quatro delas (`find-skills`, `tdd`, `prototype` e `grill-with-docs`).
+A lista curada das companheiras, com instalação, créditos e a colisão do `prototype`, fica em [`docs/skills-companion.md`](docs/skills-companion.md); o `--with-companion-skills` instala seis delas (`find-skills`, `tdd`, `prototype`, `grill-with-docs`, `grilling` e `domain-modeling`).
 
 ### Orquestração, economia e memória
 
@@ -297,6 +326,7 @@ Do kit de regras soltas à guarda de contexto. O detalhe de cada uma está no [h
 | [3.1.0](CHANGELOG.md#310--2026-10-03) | 03/10/2026 | Nota viva, cadeia de LLMs, jobs de fundo em macOS, Linux e Windows, delegação |
 | [3.2.0](CHANGELOG.md#320--2026-11-01) | 01/11/2026 | Guarda de contexto, status line nova, notificação e faxineiro |
 | [3.3.0](CHANGELOG.md#330--2026-11-15) | 15/11/2026 | Máscara de segredos genérica, instalador estrito, perfil de plano e doctor do ai-memory |
+| [3.4.0](CHANGELOG.md#340--2026-11-28) | 28/11/2026 | Guarda-destrutivo opt-in, assistente da primeira instalação, plugins de skills, plano do Codex no doctor e máscara de mais segredos |
 
 ## Tecnologia
 
@@ -304,13 +334,14 @@ Do kit de regras soltas à guarda de contexto. O detalhe de cada uma está no [h
   <img src="https://skillicons.dev/icons?i=nodejs,js,python,bash,sqlite,obsidian,apple,linux,windows" alt="Node.js, JavaScript, Python, Bash, SQLite, Obsidian, macOS, Linux e Windows">
 </p>
 
-Node.js 18 ou mais novo, só com a biblioteca padrão, e scripts auxiliares em Python e shell. Memória no [ai-memory](https://github.com/akitaonrails/ai-memory) (SQLite com busca FTS5 e servidor MCP local). Jobs no launchd, no `systemd --user` ou crontab e no Agendador de Tarefas do Windows. 93 testes com `node:test`, rodando numa home temporária com binários falsos: nenhum teste toca a sua configuração nem chama um modelo.
+Node.js 18 ou mais novo, só com a biblioteca padrão, e scripts auxiliares em Python e shell. Memória no [ai-memory](https://github.com/akitaonrails/ai-memory) (SQLite com busca FTS5 e servidor MCP local). Jobs no launchd, no `systemd --user` ou crontab e no Agendador de Tarefas do Windows. 167 testes com `node:test`, rodando numa home temporária com binários falsos: nenhum teste toca a sua configuração nem chama um modelo.
 
 ## Documentação
 
 | Página | O que tem |
 |---|---|
 | [Instalação](INSTALL.md) · [para IA](INSTALL-AI.md) | Passo a passo, para humano e para agente |
+| [Agentes e sistemas](docs/agents.md) | O que cada agente e cada SO recebe (sim, parcial, manual, não testado) |
 | [Referência](docs/reference.md) | Opções do instalador, comandos, configuração, jobs, multiplataforma |
 | [Arquitetura](docs/architecture.md) | Como as peças se encaixam |
 | [Cadeia de LLMs](docs/llm-chain.md) | Modelos, shim, chave e limites do ai-memory |
@@ -320,7 +351,7 @@ Node.js 18 ou mais novo, só com a biblioteca padrão, e scripts auxiliares em P
 | [Relatório de economia](docs/economy-report.md) · [Auditoria](docs/audit.md) | Para onde a cota foi, tokens-eq |
 | [ai-memory e Obsidian](docs/ai-memory-obsidian-setup.md) · [Ingestor](docs/session-ingestor.md) | Memória, MCP e histórico antigo |
 | [Skills companheiras](docs/skills-companion.md) · [Problemas conhecidos](docs/troubleshooting.md) | Terceiros que combinam e soluções |
-| [Avaliar a skill](docs/evaluation.md) · [Pacotes ZIP](docs/marketplace.md) | Cenários para comparar versões da skill; ZIPs das skills para marketplaces |
+| [Avaliar a skill](docs/evaluation.md) · [Pacotes ZIP](docs/zip-packages.md) | Cenários para comparar versões da skill; ZIPs das skills para marketplaces |
 
 ## Contribuindo e créditos
 

@@ -1,0 +1,14 @@
+{
+  "name": "muri-saver",
+  "owner": {
+    "name": "Murilo Silva",
+    "url": "https://github.com/murilolol"
+  },
+  "plugins": [
+    {
+      "name": "muri-saver",
+      "description": "Token, cost and plan-limit saving mode plus a native-question grill-me interview for coding agents.",
+      "source": "./"
+    }
+  ]
+}

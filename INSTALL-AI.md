@@ -41,19 +41,27 @@ harness:
 - Sem uma interface nativa, faça perguntas claras no formato suportado.
   Reutilize respostas e autorização já dadas; não invente preferências.
 
-Antes de perguntar, descubra o plano do Claude (vai virar a opção
-recomendada da pergunta 6) e o fuso do sistema (vai pro resumo, sem pergunta):
+Antes de perguntar, descubra o fuso do sistema (vai pro resumo, sem pergunta):
 
 ```bash
-claude auth status --text   # "Login method: Claude Ultra account" → ultra
 node -e "console.log(Intl.DateTimeFormat().resolvedOptions().timeZone)"
 ```
 
+O plano do Claude (vira a opção recomendada da pergunta 6) o instalador detecta
+sozinho, e o `--dry-run` do Passo 2 mostra o resultado na linha `Plano:`; leia só
+essa linha. **Não rode `claude auth status` nem `claude auth status --text`**:
+a saída traz o e-mail e a organização do usuário. Nunca repita no chat, no
+resumo nem em log os campos de identidade (e-mail, organização, nome da conta).
+
 Desde 30/10/2026, o antigo Max 5x se chama Max e o antigo Max 20x se chama
-Ultra. Login por chave de API vira `api`. Sem resposta clara, não chute: a
-opção recomendada passa a ser "Não sei". Sem `--plan`, o instalador faz a
-mesma detecção sozinho (`claude auth status`, depois `--text`, depois
-`~/.claude.json`) e grava `auto` quando nada responde.
+Ultra (os apelidos `5x` e `20x` valem em `--plan`). Login por chave de API vira
+`api`. Sem resposta clara, não chute: a opção recomendada passa a ser "Não sei".
+Sem `--plan`, o instalador grava `auto` quando nada responde.
+
+Num terminal interativo, a primeira instalação roda um assistente que pergunta
+sozinho o que não veio por flag. Como você já fez estas perguntas ao usuário,
+**passe sempre `--yes`** no Passo 2 para ele não perguntar de novo (sem TTY ele
+já não pergunta).
 
 Faça estas 9 perguntas no estilo da skill `grill-me` (com as opções sugeridas
 entre parênteses; a opção recomendada vem primeiro):
@@ -76,16 +84,19 @@ entre parênteses; a opção recomendada vem primeiro):
    Se sim, pergunte o caminho do vault existente ou sugira
    `~/Documents/Obsidian Vault`. Se não, instale sem `--vault`.
 5. **Skills companheiras**: "Quer instalar também as skills companheiras
-   recomendadas (`find-skills`, `tdd`, `prototype`, `grill-with-docs`)?" —
-   (Recomendado: sim, elas ajudam com descoberta de skills, TDD e
-   prototipagem — mas nenhuma é obrigatória pro muri-saver funcionar.)
+   recomendadas (`find-skills`, `tdd`, `prototype`, `grill-with-docs`, `grilling`
+   e `domain-modeling`)?" — (Recomendado: sim, elas ajudam com descoberta de
+   skills, TDD, prototipagem e entrevistas — mas nenhuma é obrigatória pro
+   muri-saver funcionar.)
 6. **Plano** (header `Plano`): "Qual plano do Claude você usa nesta máquina?
    Ele decide quando o muri-saver sugere compactar e abrir sessão nova." —
    opções: `Detectado: <plano> (Recomendado)` (sem detecção,
    `Não sei, usar o padrão (Recomendado)`, que grava `auto`) /
    `Pro / Team Standard` / `Max (antigo Max 5x) / Team Premium` /
    `Ultra (antigo Max 20x)`. A opção igual à detectada sai da lista. "API" ou
-   "Enterprise" em texto livre gravam `api` ou `enterprise`.
+   "Enterprise" em texto livre gravam `api` ou `enterprise`. O plano do Codex
+   (ChatGPT) e o do Gemini/Antigravity não entram aqui: o `doctor` só exibe o do
+   Codex (lido dos rollouts) e o do Gemini é o que você passar em `--gemini-plan`.
 7. **Compactar em** (header `Compactar`; só se o plano tiver perfil, ou seja,
    não for `auto`, e o modelo tiver janela de 1M): mostre antes o valor que
    vale hoje, nesta ordem: a variável `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, o
@@ -99,8 +110,8 @@ entre parênteses; a opção recomendada vem primeiro):
    "Qual cota usar para escrever as narrativas e consolidar a memória?" —
    opções: Google (Recomendado: `agy` e/ou `GEMINI_API_KEY`, nunca a cota do
    Claude) / modelo local ou OpenRouter (`openai:` com `llm.openai.baseUrl`) /
-   Claude Haiku (gasta a cota do Claude) / nenhum (só dump local, sem
-   consolidação). Nunca peça para o usuário colar a chave na conversa: peça o
+   Claude Haiku (gasta a cota do Claude) / só dump local (nada do
+   transcript vai a LLM externo; sem narrativa nem consolidação). Nunca peça para o usuário colar a chave na conversa: peça o
    caminho de um arquivo `KEY=valor` (`--llm-key-file`) ou que ele exporte a
    variável no próprio shell.
 9. **Jobs de fundo**: "Registro os jobs de fundo no agendador do sistema?"
@@ -121,8 +132,8 @@ Perguntas 6 e 7 viram flags do passo 2:
 |---|---|
 | Detectado / Não sei | `--plan <detectado>` / `--plan auto` |
 | Pro / Team Standard | `--plan pro` / `--plan team` |
-| Max / Team Premium | `--plan max` |
-| Ultra | `--plan ultra` |
+| Max (antigo Max 5x) / Team Premium | `--plan max` (ou `--plan 5x`) |
+| Ultra (antigo Max 20x) | `--plan ultra` (ou `--plan 20x`) |
 | API / Enterprise | `--plan api` / `--plan enterprise` |
 | Compactar: só se eu não tiver um | `--apply-compact` |
 | Compactar: não mexer | nada |
@@ -134,7 +145,7 @@ Mapeamento das perguntas 8 e 9 para comandos (depois do passo 2):
 | Google | `node bin/cli.mjs llm chain` e, se houver chave em arquivo, `node bin/install.mjs --update --llm-key-file <caminho>` |
 | Local/OpenRouter | editar `llm.openai` e `llm.narrative`/`llm.aiMemory` no `~/.claude/muri-saver.json` (ver docs/llm-chain.md), depois `node bin/cli.mjs llm chain` |
 | Claude Haiku | `node bin/install.mjs --update --narrative-chain claude:claude-haiku-4-5` |
-| Nenhum | `node bin/install.mjs --update --narrative-chain off` |
+| Só dump local, sem LLM externo | `node bin/install.mjs --update --narrative-chain off` |
 | Jobs recomendados | `node bin/install.mjs --update --with-jobs` |
 | Shim como serviço | `node bin/cli.mjs jobs install llm-shim` |
 
@@ -182,12 +193,15 @@ Leia a saída do `--dry-run` (lista cada arquivo que seria copiado/mesclado —
 nada é escrito ainda). Depois rode de verdade, **traduzindo as respostas do
 Passo 0 em flags**:
 
-Comece com `node bin/install.mjs --plan <perfil-da-pergunta-6>` e acrescente
+Comece com `node bin/install.mjs --yes --plan <perfil-da-pergunta-6>` e acrescente
 somente as flags escolhidas: `--apply-compact` (pergunta 7), `--timezone`
 (se o usuário corrigiu o fuso), `--alias`, `--author-name`, `--with-antigravity`,
 `--with-codex`, `--vault` e `--with-companion-skills`. Use `--with-all` para
-Claude Code, Antigravity e Codex juntos. O mesmo comando em uma linha funciona
-em bash, zsh e PowerShell.
+Claude Code, Antigravity e Codex juntos; `--no-codex`/`--no-antigravity` recusam
+um agente detectado (fica em `declined` no `muri-saver.json` e o `--update` respeita).
+`--gemini-plan <nome>` registra o plano do Gemini/Antigravity, só para exibição.
+O guarda-destrutivo é opt-in: só com `--with-guard`, e só se o usuário pedir (veja
+abaixo). O mesmo comando em uma linha funciona em bash, zsh e PowerShell.
 
 > [!IMPORTANT]
 > Se a pessoa escolher Obsidian, passe `--vault` explicitamente: é esse caminho
@@ -214,6 +228,11 @@ Isso, sozinho:
 - com `--with-codex`: cria `~/.codex/AGENTS.md`, copia o hook Codex, mescla
   `~/.codex/hooks.json`
 - com `--with-all`: os dois acima de uma vez
+- com `--with-guard` (opt-in, só Claude Code): copia `hooks/guarda-destrutivo.py` e
+  registra um `PreToolUse` de Bash que nega `rm` recursivo com `-f`, `git push` forçado,
+  `git reset --hard`, `git clean -f`, `git branch -D` e parecidos. É um freio contra
+  acidente, não uma fronteira de segurança: aprovado pelo usuário, o comando é repetido
+  com o prefixo `MURI_OK=1`. `--no-guard` desliga
 
 Flags de diretório pra testes/instalações não-padrão (raramente necessárias):
 `--claude-dir`, `--skills-dir`, `--codex-dir`, `--gemini-dir`.
@@ -310,7 +329,8 @@ reporta `OK` / `AVISO` / `FALHA` para: Node, Python, Claude Code CLI, binário
 `claude-obsidian`, MCP servers em `~/.claude.json`, app Obsidian instalado, a
 estrutura de pastas do vault, o alias configurado (padrão ou customizado), o perfil de plano (salvo e detectado), as
 sessões brutas + governança de cada agente (Claude Code/Antigravity/Codex), e
-a presença do ingestor. Trate cada `FALHA` como bloqueante e cada `AVISO`
+a presença do ingestor. O guarda-destrutivo desligado aparece como `INFO` (é opt-in), e o plano
+do Codex e o do Gemini, quando existem, aparecem só como informação. Trate cada `FALHA` como bloqueante e cada `AVISO`
 como algo a mencionar pro usuário mas não necessariamente resolver sozinha.
 
 Se `bin/doctor.mjs` reportar `FALHA` em algo, volte pra seção correspondente
@@ -361,7 +381,8 @@ node bin/ingest-sessions.mjs --file "/caminho/conversations.json"
 ## 9. Skills companheiras (opcional)
 
 Se você rodou `bin/install.mjs --with-companion-skills` no Passo 2,
-`find-skills`, `tdd`, `prototype` e `grill-with-docs` já foram instaladas.
+`find-skills`, `tdd`, `prototype`, `grill-with-docs`, `grilling` e
+`domain-modeling` já foram instaladas.
 
 > [!NOTE]
 > **Não confunda `grill-me` com `grill-with-docs`**: `grill-me` já foi
@@ -386,7 +407,8 @@ conteúdo delas aqui).
 
 Peça pro usuário reiniciar o Claude Code (`/exit` e abrir de novo — e
 Antigravity/Codex, se instalados) pra carregar `CLAUDE.md`/`GEMINI.md`/`AGENTS.md`,
-as skills e os hooks novos. Depois, confirme com ele:
+as skills e os hooks novos. **No Codex**, ele precisa abrir o `codex` e aprovar os
+hooks do muri-saver em `/hooks`: sem a aprovação eles não rodam. Depois, confirme com ele:
 
 1. Digitar o gatilho da skill (ex: `muri saver`, ou o alias escolhido no
    Passo 0) numa conversa nova — o agente deve confirmar a ativação do modo.

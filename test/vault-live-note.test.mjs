@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync, appendFileSync, utimesSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run, tempDir, writeFile, FIXTURE_HOME, REPO_ROOT } from './_helpers.mjs';
 
@@ -168,3 +169,37 @@ test('headless runs of muri-saver itself never create notes', () => {
   assert.equal(r.status, 0);
   assert.equal(existsSync(join(vault, 'claude', 'sessions')), false);
 });
+
+test('Stop frees an orphan worker lock (dead pid) and respects a live one', () => {
+  const { home } = setup();
+  const tmp = join(home, 'tmp');
+  mkdirSync(tmp);
+  const lock = join(tmp, 'muri-vault-gen-claude-0f1e2d3c.lock');
+  const env = { TMPDIR: tmp, TEMP: tmp, TMP: tmp, MURI_SAVER_NARRATIVE_CHAIN: 'agy:fake-model', MURI_SAVER_AGY_BIN: FAKE_AGY };
+  const payload = { session_id: SID, transcript_path: TRANSCRIPT, cwd: home };
+
+  // dono vivo (este processo) e lock recente: nenhum worker novo, o lock fica como está
+  writeFileSync(lock, String(process.pid));
+  assert.equal(stop(home, payload, env).status, 0);
+  assert.equal(readFileSync(lock, 'utf8'), String(process.pid));
+
+  // dono morto: o lock órfão é removido e um worker novo assume (lock com outro pid, ou já liberado)
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  writeFileSync(lock, String(dead));
+  assert.equal(stop(home, payload, env).status, 0);
+  assert.notEqual(existsSync(lock) ? readFileSync(lock, 'utf8') : '', String(dead));
+
+});
+
+test('Stop frees an empty stale worker lock (hook died before writing the pid)', () => {
+  const { home } = setup();
+  const tmp = join(home, 'tmp');
+  mkdirSync(tmp);
+  const lock = join(tmp, 'muri-vault-gen-claude-0f1e2d3c.lock');
+  writeFileSync(lock, '');
+  utimesSync(lock, new Date(Date.now() - 60000), new Date(Date.now() - 60000));
+  const env = { TMPDIR: tmp, TEMP: tmp, TMP: tmp, MURI_SAVER_NARRATIVE_CHAIN: 'agy:fake-model', MURI_SAVER_AGY_BIN: FAKE_AGY };
+  assert.equal(stop(home, { session_id: SID, transcript_path: TRANSCRIPT, cwd: home }, env).status, 0);
+  assert.notEqual(existsSync(lock) ? readFileSync(lock, 'utf8') : '', '');
+});
+

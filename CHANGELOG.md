@@ -3,6 +3,88 @@
 Todas as mudanças relevantes do muri-saver. Formato inspirado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Unreleased]
+
+## [3.4.0] — 2026-11-28
+
+### Adicionado
+- **Guarda-destrutivo (opt-in).** `node bin/install.mjs --update --with-guard` registra um hook
+  `PreToolUse` de Bash só no Claude Code (`hooks/guarda-destrutivo.py`, Python 3 padrão, sem
+  dependências) que nega `rm` recursivo com `-f`, `git push --force`/`-f`/`+ref`/`--delete`,
+  `git reset --hard`, `git clean -f`, `git branch -D`, `git checkout --`/`.`, `git stash drop`/`clear`
+  e `find -delete`. É um freio contra acidente, não uma fronteira de segurança. O `MURI_OK=1` vale só
+  para o trecho (`;`, `&&`, `||`, `|`, `&` e quebra de linha) que o carrega. `--no-guard` desliga; o
+  `--update` mantém; o `doctor` mostra INFO quando está desligado.
+- **Assistente da primeira instalação.** Num terminal (TTY), sem `muri-saver.json` prévio, o
+  instalador pergunta só o que não veio por flag: plano do Claude (se a detecção falhou), Codex e
+  Antigravity detectados, se a narrativa do vault pode usar LLM externo (opção "só dump local") e as
+  skills companheiras. `--yes` (ou `MURI_SAVER_NO_PROMPT=1`) silencia; sem TTY nunca pergunta.
+- `--no-codex` e `--no-antigravity`: o agente fica em `declined` no `muri-saver.json` e o
+  `--update` respeita (`--with-codex`/`--with-antigravity` desfazem). Agente já instalado não é
+  removido: o instalador avisa para usar `--uninstall`.
+- Plano de outros agentes, só para exibição: o `doctor` e `usage-status.py --codex` leem o
+  `plan_type` e as janelas de cota do `rate_limits` dos rollouts do Codex (`~/.codex/sessions`,
+  nunca o `auth.json`); `--gemini-plan <nome>` grava o plano do Gemini/Antigravity que você informar.
+  Não há perfil de cota fora do Claude.
+- `--plan` aceita os apelidos `5x`, `20x`, `max5x`, `max_5x`, `max20x` e `max_20x`.
+- Skills companheiras `grilling` e `domain-modeling` entram no `--with-companion-skills` (agora seis).
+- Plugin só de skills: `.claude-plugin/` (`/plugin marketplace add murilolol/muri-saver`),
+  `.codex-plugin/` e `.agents/plugins/marketplace.json`. O plugin não traz hooks; eles vêm do instalador.
+- `skills/muri-saver/references/plans.md`: o que costuma acabar primeiro em cada plano (datado, sem
+  números de mensagens). `docs/agents.md`: matriz de suporte por agente e sistema.
+- `npm run check` (`tools/check.mjs`): sintaxe de `.mjs`, `.py` e `.sh` e Unicode invisível nos
+  arquivos versionados, em Node puro. O CI passa a rodá-lo.
+- Testes de paridade (`test/manifest-parity.test.mjs`): `package.json` x CHANGELOG x `plugin.json`
+  e a contagem de testes do `dados.json`. O campo morto `versao` saiu do `dados.json`.
+- `SECURITY.md` (Private Vulnerability Reporting), formulários de issue (`bug.yml`,
+  `plan-detection.yml`), template de PR e Dependabot só para GitHub Actions.
+
+### Segurança
+- Máscara de segredos nas duas listas (hooks e ingestor): `glpat-` (GitLab), `whsec_` e `sk_live_`/`rk_live_`
+  (Stripe), `npm_` com 36 caracteres e a chave Google `AQ.` solta, mais a senha em URL
+  (`scheme://user:SENHA@host`: só a senha é mascarada). Ficam de fora `npm_config_*`, `pk_live_`,
+  `sk_test_` e URL sem senha.
+- O `INSTALL-AI.md` não manda mais imprimir `claude auth status --text` (traz e-mail e organização);
+  o runbook diz para não repetir campos de identidade. O instalador e o `doctor` nunca imprimem essa
+  saída, e a detecção do plano do Codex não lê o `auth.json`.
+- Vault: o `git status` do hook roda com `--no-optional-locks`; o lock do worker nasce com `wx` e o pid
+  dono, e lock de pid morto ou vencido é liberado (um lock órfão travava a narrativa final). Falha do
+  hook passa a gravar um `logError` curto (nome, código e 3 frames, sem a mensagem).
+
+### Corrigido
+- `--claude-dir`/`--codex-dir` agora levam os caminhos dos hooks para o diretório escolhido (antes
+  ficavam em `~/.claude` e `~/.codex`).
+- `settings.json` (e `hooks.json` do Codex/Antigravity) com JSON inválido dá FALHA, exit 1 e "Nada foi
+  feito" antes de qualquer escrita, em vez de um "Pronto" falso. A mensagem só traz a posição do erro,
+  nunca um trecho do arquivo.
+- `muri-saver.json` corrompido faz install, `--update` e `--uninstall` falharem com o caminho, sem
+  sobrescrever o arquivo.
+- `doctor` com ai-memory acima da faixa testada: a faixa é major.minor numérica (3.2 a 3.6); a 3.6.4
+  é OK sem aviso e uma versão acima só avisa se o schema que o muri-saver lê não conferir.
+- Os testes de status line usam o Python que existe no PATH (`python`/`py` no Windows), não `python3` fixo.
+
+- Revisão final: `--with-guard` na 1ª instalação com `settings.json` sem a chave `hooks` era ignorado;
+  `muri-saver.json` com BOM não é mais tratado como corrompido e o `doctor` diz "existe mas não é JSON
+  válido" em vez de mandar reinstalar; `--uninstall` para antes de mexer em qualquer coisa se um
+  `settings.json`/`hooks.json` registrado está ilegível; o `doctor` aceita guarda-destrutivo próprio em
+  outro caminho; guarda nega `git restore --staged --worktree .` (e `-W`); máscara pega `whsec_` em
+  base64 inteiro e não corrompe token no lugar do usuário da URL; `usage-status.py --codex` tolera linha
+  JSON fora do formato e usa `paths.codexDir` como o `doctor`; lock órfão do vault reconferido depois do rename.
+
+### Mudado
+- O resumo do instalador lista os arquivos de governança seus que não foram alterados (compare com o
+  template); o `--update` mostra "atualizando X -> Y (o que mudou: CHANGELOG.md)"; o manifesto guarda
+  onde ficou o original que o install substituiu e o `--uninstall` avisa onde está.
+- Os templates `AGENTS.md` e `GEMINI.md` ganharam uma linha: comando destrutivo só com confirmação explícita.
+- A skill `grill-me` foi reescrita: pergunta sempre pela ferramenta nativa (AskUserQuestion no Claude,
+  `request_user_input` no Codex, `ask_user` no Gemini CLI, lista numerada no Antigravity e nos demais),
+  com a opção recomendada primeiro. A skill `muri-saver` não carrega mais a versão no título.
+- Documentação: `docs/marketplace.md` virou `docs/zip-packages.md` (o nome antigo é um aviso de uma
+  linha). Quickstart do README centrado no Claude Code, tabela de formas de instalar (skill, governança
+  completa, plugins), seção de privacidade e a tabela de plano com a coluna de base (medido ou palpite).
+- Ultra (antigo Max 20x): o multiplicador da cota semanal não está confirmado; o README e o
+  `plan-profiles.json` não afirmam mais "10x o Pro".
+
 ## [3.3.0] — 2026-11-15
 
 ### Segurança
@@ -355,6 +437,8 @@ fila de sessões estacionadas no formato antigo (2 colunas) continua válida.
 - Ingestor lendo o SQLite do Codex, pulando subagentes, `--enrich` opcional.
 - Suíte `node --test` e CI em macOS, Linux e Windows.
 
+[Unreleased]: https://github.com/murilolol/muri-saver/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/murilolol/muri-saver/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/murilolol/muri-saver/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/murilolol/muri-saver/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/murilolol/muri-saver/compare/1f462ed...v3.1.0

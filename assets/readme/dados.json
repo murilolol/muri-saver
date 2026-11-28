@@ -1,10 +1,9 @@
 {
   "_fonte": "Uso real do autor. Faixas, retomadas e latência: skills/muri-saver reference, análise de 30 dias até 22/10/2026 e medição de 31/10/2026. Achados antigos: auditorias de 29/08 a 06/09/2026.",
-  "versao": "3.2.0",
   "agentes": 3,
   "sistemas": 3,
   "dependencias": 0,
-  "testes": 93,
+  "testes": 167,
   "faixas": [
     { "pt": "até 150k", "en": "up to 150k", "gasto": 11 },
     { "pt": "150–250k", "en": "150–250k", "gasto": 17 },

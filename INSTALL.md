@@ -55,7 +55,10 @@ O registro no vault ficará inativo; você pode ativá-lo depois com
 vault, `--update` preserva essa configuração.
 
 Sem clonar: `npx github:murilolol/muri-saver install --vault "..."` faz o
-mesmo direto do GitHub.
+mesmo direto do GitHub. Na primeira instalação, num terminal, o instalador faz
+até cinco perguntas rápidas (plano do Claude se a detecção falhar, agentes detectados,
+se a narrativa pode usar LLM externo, skills companheiras); Enter aceita a opção 1 e
+`--yes` pula tudo.
 
 Isso copia a skill `muri-saver` (e `grill-me`) pra `~/.agents/skills/` e pra
 `~/.claude/skills/` (a única pasta que o Claude Code carrega), os
@@ -118,10 +121,14 @@ node bin/install.mjs --with-all           # os três de uma vez
 | `--with-codex` | Força suporte a Codex CLI mesmo sem `~/.codex` detectado |
 | `--with-antigravity` | Força suporte a Antigravity mesmo sem `~/.gemini` detectado |
 | `--with-all` | Os dois acima de uma vez |
-| `--with-companion-skills` | Instala `find-skills`/`tdd`/`prototype`/`grill-with-docs` via `npx skills add` (CLI com versão fixa, ver [skills-companion](docs/skills-companion.md#versão-fixa-do-cli)) |
+| `--with-companion-skills` | Instala `find-skills`/`tdd`/`prototype`/`grill-with-docs`/`grilling`/`domain-modeling` via `npx skills add` (CLI com versão fixa, ver [skills-companion](docs/skills-companion.md#versão-fixa-do-cli)) |
 | `--skip-claude-md` | Pula a criação do `CLAUDE.md` |
 | `--language <tag>` | Idioma das narrativas do vault (padrão `pt-BR`) |
-| `--plan <perfil>` | Perfil do plano do Claude: `pro`, `max`, `ultra`, `team`, `enterprise`, `api` ou `auto` (padrão: o salvo, ou o detectado) |
+| `--plan <perfil>` | Perfil do plano do Claude: `pro`, `max`, `ultra`, `team`, `enterprise`, `api` ou `auto`; também `5x`/`20x` (padrão: o salvo, ou o detectado) |
+| `--gemini-plan <nome>` | Plano do Gemini/Antigravity (texto livre); só grava no `muri-saver.json` e o `doctor` exibe |
+| `--with-guard` / `--no-guard` | Opt-in: instala (ou desliga) o guarda-destrutivo, um `PreToolUse` de Bash só no Claude Code que nega `rm` recursivo com `-f`, `git push` forçado, `git reset --hard` e parecidos. Com o seu OK, repita o comando com o prefixo `MURI_OK=1`. Freio contra acidente, não fronteira de segurança. O `--update` mantém |
+| `--no-codex` / `--no-antigravity` | Não configura o agente mesmo detectado; fica em `declined` no `muri-saver.json` e o `--update` respeita (`--with-codex`/`--with-antigravity` desfazem). Hooks já instalados ficam: use `--uninstall` |
+| `--yes` | Não pergunta nada e usa os padrões (também `MURI_SAVER_NO_PROMPT=1`). Na primeira instalação, num terminal, sem `--yes`, o instalador pergunta o que não veio por flag |
 | `--apply-compact` | Grava o `autoCompactWindow` do perfil no `settings.json`, só se você não tiver um |
 | `--narrative-chain <lista>` | Modelos da narrativa do vault (`off` = só dump local) — [docs/llm-chain.md](./docs/llm-chain.md) |
 | `--ai-memory-chain <lista>` | Modelos que o shim oferece ao ai-memory |
@@ -226,14 +233,27 @@ copiar de volta) e nunca toca no vault, nos dados do `ai-memory` ou em
 skills de terceiros. Instalou uma versão anterior à v2? Rode
 `node bin/install.mjs` uma vez antes — isso registra o que já existe.
 
+### Atualizar por canal
+
+| Como você instalou | Como atualizar |
+|---|---|
+| Instalador (clone) | `git pull` e `node bin/install.mjs --update` |
+| Instalador (`npx`) | `npx github:murilolol/muri-saver update`; para fixar uma versão, `npx github:murilolol/muri-saver#vX.Y.Z update` (a tag precisa existir) |
+| Só a skill (`npx skills`) | `npx -y skills@1.7.4 update` (o mesmo CLI com que instalou) |
+| Plugin do Claude Code | `/plugin marketplace update muri-saver`; o plugin traz as skills (e expõe `bin/` no PATH), os hooks continuam do instalador |
+| Plugin do Codex | `codex plugin marketplace upgrade muri-saver` (validado no codex-cli 0.171.0) |
+
+O `--update` mostra "atualizando X -> Y (o que mudou: CHANGELOG.md)" e resume os arquivos de governança seus que não alterou.
+
+
 <br>
 
 ## Skills companheiras (opcional)
 
-`find-skills`, `tdd`, `prototype`, `grill-with-docs`, `openspec`,
-`graphify` e `impeccable` não são instaladas por `bin/install.mjs` a menos
-que você use `--with-companion-skills` (e mesmo assim, só as 4 primeiras têm
-instalação automática confiável). Cada uma tem uma página própria em
+`find-skills`, `tdd`, `prototype`, `grill-with-docs`, `grilling`, `domain-modeling`,
+`openspec`, `graphify` e `impeccable` não são instaladas por `bin/install.mjs` a menos
+que você use `--with-companion-skills` (e mesmo assim, só as 6 primeiras têm
+instalação automática confiável). Cada uma, menos `grilling` e `domain-modeling`, tem uma página própria em
 [`skills/companion/`](./skills/companion/) explicando o que é, quem fez, e o
 comando exato de instalação — índice completo em
 [`docs/skills-companion.md`](./docs/skills-companion.md), que também lista

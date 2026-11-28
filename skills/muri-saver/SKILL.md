@@ -3,7 +3,7 @@ name: muri-saver
 description: Aggressive saving mode for tokens, cost and plan limits (5h/weekly) in coding-agent work. Activate on "muri saver", "muri-saver", "/muri-saver" or an explicit request to save tokens/cost/context/limits; stays active until the user turns it off.
 ---
 
-# muri-saver (3.2)
+# muri-saver
 
 Sticky mode: valid for the whole conversation after activation. Don't reload
 this skill on repeated mentions. It ends only on "sair do muri-saver",
@@ -108,6 +108,7 @@ Invoke only when the trigger really matches and the skill is installed
 - [Delegation](references/delegation.md): `muri-delegate.mjs` in depth.
 - [Audit](references/audit.md): measured consumption, savings comparison and
   the weekly economy report.
+- [Plans](references/plans.md): what runs out first per plan (dated 2026-11).
 
 If a reference is missing, use the available tool documentation; don't
 invent capabilities or block ordinary work. Obsidian is optional; respect a

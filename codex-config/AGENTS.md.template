@@ -8,6 +8,8 @@ commands (`/compact`, `/clear`, `AskUserQuestion`) don't exist here.
 - Finish authorized work with verification proportional to risk. Preserve
   user files, settings, credentials and history; no force-push or hard reset
   without explicit authorization.
+- Destructive commands (recursive forced delete, force-push, hard reset,
+  forced clean, branch delete) only with explicit user confirmation.
 - Search with `rg` before reading; read the smallest useful excerpt; don't
   reread unchanged files. Batch independent commands and trim long output at
   the source. Edit surgically.

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Print current Claude Code usage/limit status, formatted pt-BR."""
+"""Print current Claude Code usage/limit status, formatted pt-BR. Com --codex: plano e janelas do Codex."""
 import json
 import os
+import sys
 from datetime import datetime, timezone
 
 HOME = os.environ.get("USERPROFILE") or os.path.expanduser("~")
@@ -58,7 +59,91 @@ def level_tag(pct):
     return "OK"
 
 
+def codex_base():
+    """Mesma precedencia do doctor (lib/plan.mjs): paths.codexDir do muri-saver.json, CODEX_HOME, ~/.codex."""
+    cfg = os.environ.get("MURI_SAVER_CONFIG") or os.path.join(HOME, ".claude", "muri-saver.json")
+    try:
+        with open(cfg, encoding="utf-8-sig") as f:
+            d = (json.load(f).get("paths") or {}).get("codexDir")
+        if isinstance(d, str) and d:
+            return d
+    except (OSError, ValueError, AttributeError):
+        pass
+    return os.environ.get("CODEX_HOME") or os.path.join(HOME, ".codex")
+
+
+def codex_latest_rate_limits():
+    """rate_limits do ultimo token_count do rollout mais novo (ate 5 tentativas) em $CODEX_HOME/sessions. Nunca le auth.json."""
+    base = codex_base()
+    files = []
+    for root, _, names in os.walk(os.path.join(base, "sessions")):
+        for n in names:
+            if n.startswith("rollout-") and n.endswith(".jsonl"):
+                p = os.path.join(root, n)
+                try:
+                    files.append((os.path.getmtime(p), p))
+                except OSError:
+                    pass
+    for _, p in sorted(files, reverse=True)[:5]:
+        try:
+            with open(p, "rb") as f:
+                size = f.seek(0, os.SEEK_END)
+                start = max(0, size - 256 * 1024)
+                f.seek(start)
+                lines = f.read().decode("utf-8", "replace").split("\n")
+        except OSError:
+            continue
+        if start > 0:
+            lines = lines[1:]  # primeira linha cortada no meio
+        for line in reversed(lines):
+            if '"token_count"' not in line:
+                continue
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            pl = o.get("payload") if isinstance(o, dict) else None
+            if not isinstance(pl, dict):
+                continue
+            if pl.get("type") == "token_count" and isinstance(pl.get("rate_limits"), dict):
+                return pl["rate_limits"]
+    return None
+
+
+def window_label(minutes):
+    if minutes == 300:
+        return "Janela de 5h "
+    if minutes == 10080:
+        return "Semanal (7d) "
+    if not minutes:
+        return "Janela       "
+    return f"Janela de {minutes // 60}h" if minutes % 60 == 0 else f"Janela de {minutes}min"
+
+
+def main_codex():
+    rl = codex_latest_rate_limits()
+    if not rl:
+        print(f"Uso do Codex -- sem rollout com rate_limits em {os.path.join(codex_base(), 'sessions')}")
+        return
+    tz, tz_name = local_tz()
+    now = datetime.now(tz)
+    print(f"Uso do Codex -- plano: {rl.get('plan_type') or 'desconhecido'} ({tz_name})")
+    print("(do ultimo token_count do rollout mais novo: so atualiza quando o Codex roda)")
+    for key in ("primary", "secondary"):
+        w = rl.get(key)
+        if not isinstance(w, dict) or not isinstance(w.get("used_percent"), (int, float)):
+            continue
+        pct = round(w["used_percent"])
+        text = f"{window_label(w.get('window_minutes'))}: {pct:3d}% usado [{level_tag(pct)}]"
+        if w.get("resets_at"):
+            reset_dt = datetime.fromtimestamp(w["resets_at"], tz=timezone.utc).astimezone(tz)
+            text += f" -- reseta {fmt_dt(reset_dt)} -> faltam {fmt_delta(reset_dt - now)}"
+        print(text)
+
+
 def main():
+    if "--codex" in sys.argv[1:]:
+        return main_codex()
     path = os.path.join(HOME, ".claude.json")
     with open(path, encoding="utf-8") as f:
         data = json.load(f)

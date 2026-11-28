@@ -1,7 +1,7 @@
 <!-- gerado:banner -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/banner-escuro.en.svg">
-  <img src="assets/readme/banner-claro.en.svg" width="100%" alt="muri-saver · Less quota, no lost context and a diary of everything. 3 agents, 3 platforms, 0 dependencies, 93 tests.">
+  <img src="assets/readme/banner-claro.en.svg" width="100%" alt="muri-saver · Less quota, no lost context and a diary of everything. 3 agents, 3 platforms, 0 dependencies, 167 tests.">
 </picture>
 <!-- /gerado:banner -->
 
@@ -11,23 +11,22 @@
 
 <p align="center">
   <a href="#install">Install</a> &nbsp;·&nbsp;
-  <a href="docs/architecture.md">Architecture</a> &nbsp;·&nbsp;
-  <a href="docs/llm-chain.md">LLM chain</a> &nbsp;·&nbsp;
-  <a href="docs/vault-live-notes.md">Live notes</a> &nbsp;·&nbsp;
+  <a href="docs/architecture.md">Architecture (PT)</a> &nbsp;·&nbsp;
+  <a href="docs/llm-chain.md">LLM chain (PT)</a> &nbsp;·&nbsp;
+  <a href="docs/vault-live-notes.md">Live notes (PT)</a> &nbsp;·&nbsp;
   <a href="docs/reference.en.md">Reference</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Versions</a>
 </p>
 
-A governance, memory and logging kit for coding agents. It spends less quota, keeps context from evaporating between sessions and turns every session into a readable Obsidian note. It works with **Claude Code**, **Codex** and **Antigravity**, on macOS, Linux and Windows, with a Node installer and zero dependencies.
+A governance, memory and logging kit for coding agents. It spends less quota, keeps context from evaporating between sessions and turns every session into a readable Obsidian note. **Claude Code** gets the full set; **Codex** and **Antigravity** get the governance, the skills and the live note ([agent and OS matrix](docs/agents.md), in Portuguese). It runs on macOS, Linux and Windows, with a Node installer and zero dependencies.
 
 **Install in 1 minute.** Needs Node 18+ and Python 3; ai-memory and Obsidian are optional; 0 npm dependencies.
 
 ```bash
-git clone https://github.com/murilolol/muri-saver.git && cd muri-saver
-node bin/install.mjs --dry-run      # shows what it would do, writes nothing
+npx github:murilolol/muri-saver install && npx github:murilolol/muri-saver doctor
 ```
 
-Options and next steps under [Install](#install).
+This installs on Claude Code and also on Codex and Antigravity if `~/.codex` or `~/.gemini` exists (opt out with `--no-codex`/`--no-antigravity`), **merges** your configs and backs up whatever it overwrites. Want to preview first? Add `--dry-run` (writes nothing); `--with-all` forces all three. Options and next steps under [Install](#install).
 
 > [!NOTE]
 > The numbers in this README come from the author's real usage and are a diagnosis, not a benchmark. Measure your own routine with `node bin/cli.mjs report` and `node bin/cli.mjs audit`. Vault screenshots use fake data from [`examples/vault/`](examples/vault/). Most deeper docs are in Portuguese.
@@ -100,9 +99,15 @@ Fewer tokens, less cost, and a Claude that remembers. muri-saver is free and ope
 
 Narratives and consolidation use a [model chain](docs/llm-chain.md) that switches on its own when one hits a limit. **No default uses your Claude quota.**
 
-[Live notes in detail →](docs/vault-live-notes.md)
+[Live notes in detail →](docs/vault-live-notes.md) (PT)
 
 <br clear="right">
+
+## Privacy
+
+- **Stays on your machine:** each turn's dump, the vault notes, `muri-saver.json` and the logs. Secrets are masked before anything is written and before text leaves the machine (Anthropic, OpenAI, Google, AWS, GitHub, GitLab, Stripe and npm keys, JWT, `Bearer`, generic `key=value` and URL passwords). Masking is pattern-based: a secret with no recognizable shape is not caught.
+- **Goes to an external LLM, by default:** the narrative (every 15 minutes and at the end of the session) sends the already-masked transcript to the model chain, which uses Gemini through `agy` (Antigravity, Google plan) and, at the end of the list, the Gemini API. ai-memory consolidation uses the Gemini API and `agy`. By default none of it spends your Claude quota. What each provider does with the content depends on its own terms (see the [Gemini API terms](https://ai.google.dev/gemini-api/terms) and those of your Google plan), not on this project.
+- **How to turn it off:** `node bin/install.mjs --update --narrative-chain off` leaves the vault with the local dump only, no external LLM (it is the "local dump only" option of the first-install wizard); `node bin/cli.mjs llm off` leaves ai-memory capturing only. Details in [LLM chain](docs/llm-chain.md) (PT). To report a security issue, see [`SECURITY.md`](SECURITY.md).
 
 ## Where the quota goes
 
@@ -121,20 +126,20 @@ Hence the status line that measures context against the compaction point, the co
 
 **The window comes from the model, not the plan.** The newest models run with 1M context on any paid plan; others have 500K or 200K. The point where Claude Code compacts comes from the `autoCompactWindow` in your `settings.json` (without it, around 967k on a 1M model). **The plan sets the quota:**
 
-| Plan | 5-hour quota | Weekly quota |
-|---|---|---|
-| Pro | 1x | 1x |
-| Max (formerly Max 5x) | 5x Pro | 5x Pro |
-| Ultra (formerly Max 20x) | none, on a verified account | 10x Pro |
-| Team | 1.25x (Standard) or 6.25x (Premium) Pro | per member |
-| Enterprise and API | usage paid per token | — |
+| Plan | 5-hour quota | Weekly quota | Basis of the `autoCompactWindow` |
+|---|---|---|---|
+| Pro | 1x | 1x | measured (250k) |
+| Max (formerly Max 5x) | 5x Pro | 5x Pro | guess |
+| Ultra (formerly Max 20x) | the verified account shows no 5-hour window (2026-11); the status line shows whether yours does | multiplier not confirmed | guess |
+| Team | 1.25x (Standard) or 6.25x (Premium) Pro | per member | guess |
+| Enterprise and API | usage paid per token | — | guess |
 
-The names changed on 2026-10-30: Max 5x became Max and Max 20x became Ultra.
+The names changed on 2026-10-30: Max 5x became Max and Max 20x became Ultra. **ChatGPT/Codex and Gemini/Antigravity:** the plan is display-only (`doctor` reads Codex's from the rollouts, and `--gemini-plan` records Gemini's); there is no quota profile for them, and the governance applies the same.
 
-**What the profile adjusts:** a single number, the `autoCompactWindow` (Pro 250k, Max 400k, Ultra 500k, Team 250k, Enterprise 300k, API 250k; the values live in [`hooks/plan-profiles.json`](hooks/plan-profiles.json)). The guard's reminders and the status line colors sit at 70% and 90% of the compaction point on every profile. The installer detects the plan (`claude auth status`) and saves it in `muri-saver.json`; the value only goes into `settings.json` with `--apply-compact`, and never over one of yours. `doctor` shows the saved and the detected profile.
+**What the profile adjusts:** a single number, the `autoCompactWindow` (Pro 250k, Max 400k, Ultra 500k, Team 250k, Enterprise 300k, API 250k; the values live in [`hooks/plan-profiles.json`](hooks/plan-profiles.json)). The guard's reminders and the status line colors sit at 70% and 90% of the compaction point on every profile. The installer detects the Claude plan and saves it in `muri-saver.json`; the value only goes into `settings.json` with `--apply-compact`, and never over one of yours. `doctor` shows the saved and the detected profile.
 
 ```bash
-node bin/install.mjs --update --plan pro --apply-compact
+node bin/install.mjs --update --plan pro --apply-compact   # 5x or 20x also work in place of the name
 ```
 
 Only 250k has a measured basis: it came from the 30-day analysis above, run on a smaller plan. The other values are guesses until measured (`node bin/cli.mjs report` for a week or two on each plan). A turn above 250k costs about 2.5 times a 100–150k turn on any plan; a bigger plan only gives you more quota to spend.
@@ -155,21 +160,44 @@ Each number became a short rule in the governance: memory before re-reading, tex
 
 ## Install
 
+Pick how much to install:
+
+| You want | Command | What you get |
+|---|---|---|
+| **Just the skill** | `npx -y skills@1.7.4 add murilolol/muri-saver --skill muri-saver -g` | The skill, with no hooks, status line, guard, live note or the delegation and report scripts it mentions. `grill-me` also works on its own |
+| **Full governance** | `npx github:murilolol/muri-saver install` | Skills, hooks, status line, context guard, governance and live note (Claude Code) |
+| **Claude Code plugin** | `/plugin marketplace add murilolol/muri-saver`, then `/plugin install muri-saver@muri-saver` | The `muri-saver` and `grill-me` skills, **no hooks** (the plugin also exposes the `bin/` executables on the Bash PATH) |
+| **Codex plugin** | `codex plugin marketplace add murilolol/muri-saver && codex plugin add muri-saver@muri-saver` | Only the skills, **no hooks** (validated on codex-cli 0.171.0; the first command only registers the marketplace) |
+
+The plugin ships no hooks or jobs: they come from the installer. To update each form, see [Update by channel](INSTALL.md#atualizar-por-canal) (PT).
+
 ```bash
 git clone https://github.com/murilolol/muri-saver.git
 cd muri-saver
 node bin/install.mjs --dry-run      # shows what it would do, writes nothing
-node bin/install.mjs --with-all     # Claude Code + Codex + Antigravity
+node bin/install.mjs                # Claude Code (+ Codex/Antigravity if ~/.codex or ~/.gemini exists)
+node bin/install.mjs --with-all     # + Codex and Antigravity
 node bin/doctor.mjs                 # checks everything, read-only
 ```
 
-Without cloning: `npx github:murilolol/muri-saver install --with-all` (in the commands below, swap `node bin/install.mjs` for `npx github:murilolol/muri-saver install` and `node bin/cli.mjs` for `npx github:murilolol/muri-saver`). Then turn on what you want:
+Without cloning: `npx github:murilolol/muri-saver install` (in the commands below, swap `node bin/install.mjs` for `npx github:murilolol/muri-saver install` and `node bin/cli.mjs` for `npx github:murilolol/muri-saver`). On a first install, in a terminal, the installer asks only what no flag answered (plan, detected agents, whether the narrative may use an external LLM, companion skills); `--yes` silences the questions. If it detected Codex and you accepted, open `codex` and **approve the muri-saver hooks in `/hooks`**: without approval they don't run. Then turn on what you want:
 
 ```bash
 node bin/install.mjs --update --vault "/path/to/your/vault"   # every session becomes an Obsidian note
 node bin/cli.mjs llm chain && node bin/cli.mjs llm tune        # ai-memory through the model chain
 node bin/install.mjs --update --with-jobs                       # background jobs
 ```
+
+**Destructive-command guard (opt-in):** `node bin/install.mjs --update --with-guard` registers a Claude Code hook that denies recursive `rm` with `-f`, forced `git push`, `git reset --hard` and the like; with your OK, repeat the command with the `MURI_OK=1` prefix. It is a brake against accidents, not a security boundary. `--no-guard` turns it off, and `doctor` shows whether it is on.
+
+<details>
+<summary>What the installer and doctor output looks like</summary>
+
+<img src="assets/terminal-install.svg" width="100%" alt="Output of node bin/install.mjs: copied files, merged hooks, detected plan and next steps">
+
+<img src="assets/terminal-doctor.svg" width="100%" alt="Output of node bin/doctor.mjs: OK, AVISO and FALHA per environment item">
+
+</details>
 
 Open a new session and say `muri-saver: review this project using less context`. [ai-memory](https://github.com/akitaonrails/ai-memory) is a separate program ([how to install](docs/ai-memory-obsidian-setup.md)); Obsidian is optional. Installing with an AI's help? Send it this repo's link and ask it to follow [`INSTALL-AI.md`](INSTALL-AI.md).
 
@@ -182,9 +210,10 @@ Existing settings are **merged**, never replaced; anything the installer overwri
 | **Governance** (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`) | every session | Short rules: memory first, context vs quota, delegation, logs, git |
 | **`muri-saver` skill** | on demand | Aggressive saving: no re-reads, parallel calls, short sessions |
 | **Status line, guard and notification** | always (Claude Code) | Context, cache and quota in view; expensive resumes blocked |
+| **Destructive-command guard** (opt-in, `--with-guard`) | every Bash command (Claude Code) | A brake against `rm -rf`, `git push --force` and friends; not a security boundary |
 | **Live Obsidian note** | every turn and at the end | Instant local dump and an LLM narrative in a separate process |
 | **LLM chain** | narrative and ai-memory | Switches models on its own on limits or errors, outside your Claude quota |
-| **Delegation** | when it pays off | Reading and research on Gemini, review and implementation on Codex, on their quota |
+| **Delegation** | optional, on request; needs the `agy` (Antigravity) and `codex` CLIs installed and logged in | Reading and research on Gemini, review and implementation on Codex, on their quota |
 | **Background jobs** | OS scheduler | Idle sessions, ai-memory queue, backfill and weekly report; they stop on their own |
 | **Report, audit and ingestor** | on demand | Where the quota went, repeated calls, and old history imported |
 
@@ -232,7 +261,7 @@ If the whole chain is in cooldown, the note keeps the dump and gets its narrativ
 
 muri-saver ships two skills of its own, `muri-saver` and `grill-me`. The rest are third-party: install each one straight from its source (`find-skills` helps) so you get the author's updates. In Claude Code, I turn off what I don't use with `skillOverrides` in `settings.json`, so the skill list doesn't weigh on the context ([how](docs/skills-companion.md#podar-o-que-você-não-usa-skilloverrides)). My video skill and this stack, with credit to each author, live in [murilolol/muri-skills](https://github.com/murilolol/muri-skills).
 
-The curated list of companion skills, with install commands, credits and the `prototype` name clash, is in [`docs/skills-companion.md`](docs/skills-companion.md); `--with-companion-skills` installs four of them (`find-skills`, `tdd`, `prototype` and `grill-with-docs`).
+The curated list of companion skills, with install commands, credits and the `prototype` name clash, is in [`docs/skills-companion.md`](docs/skills-companion.md); `--with-companion-skills` installs six of them (`find-skills`, `tdd`, `prototype`, `grill-with-docs`, `grilling` and `domain-modeling`).
 
 ### Orchestration, savings and memory
 
@@ -297,6 +326,7 @@ From a loose set of rules to the context guard. Each version is detailed in the 
 | [3.1.0](CHANGELOG.md#310--2026-10-03) | 2026-10-03 | Live notes, LLM chain, background jobs on macOS, Linux and Windows, delegation |
 | [3.2.0](CHANGELOG.md#320--2026-11-01) | 2026-11-01 | Context guard, new status line, notification and process reaper |
 | [3.3.0](CHANGELOG.md#330--2026-11-15) | 2026-11-15 | Generic secret masking, strict installer, plan profiles and ai-memory doctor |
+| [3.4.0](CHANGELOG.md#340--2026-11-28) | 2026-11-28 | Opt-in destructive-command guard, first-install wizard, skills-only plugins, Codex plan in doctor and more secrets masked |
 
 ## Technology
 
@@ -304,23 +334,26 @@ From a loose set of rules to the context guard. Each version is detailed in the 
   <img src="https://skillicons.dev/icons?i=nodejs,js,python,bash,sqlite,obsidian,apple,linux,windows" alt="Node.js, JavaScript, Python, Bash, SQLite, Obsidian, macOS, Linux and Windows">
 </p>
 
-Node.js 18 or newer, standard library only, plus helper scripts in Python and shell. Memory lives in [ai-memory](https://github.com/akitaonrails/ai-memory) (SQLite with FTS5 search and a local MCP server). Jobs run on launchd, `systemd --user` or crontab, and Windows Task Scheduler. 93 tests with `node:test`, running in a temporary home with fake binaries: no test touches your config or calls a model.
+Node.js 18 or newer, standard library only, plus helper scripts in Python and shell. Memory lives in [ai-memory](https://github.com/akitaonrails/ai-memory) (SQLite with FTS5 search and a local MCP server). Jobs run on launchd, `systemd --user` or crontab, and Windows Task Scheduler. 167 tests with `node:test`, running in a temporary home with fake binaries: no test touches your config or calls a model.
 
 ## Documentation
 
+Docs not yet translated are in Portuguese (PT); PRs welcome.
+
 | Page | What's in it |
 |---|---|
-| [Installation](INSTALL.md) · [for AI](INSTALL-AI.md) | Step by step, for humans and for agents |
+| [Installation](INSTALL.md) · [for AI](INSTALL-AI.md) (PT) | Step by step, for humans and for agents |
+| [Agents and systems](docs/agents.md) (PT) | What each agent and each OS gets (yes, partial, manual, untested) |
 | [Reference](docs/reference.en.md) | Installer options, commands, configuration, jobs, cross-platform |
-| [Architecture](docs/architecture.md) | How the pieces fit together |
-| [LLM chain](docs/llm-chain.md) | Models, shim, key and ai-memory limits |
-| [Live notes](docs/vault-live-notes.md) | One note per session, taxonomy, bridge to ai-memory |
-| [Background jobs](docs/background-jobs.md) | Jobs per OS, how they stop, logs |
-| [Delegation](docs/delegation.md) | Gemini and Codex on their own quota |
-| [Economy report](docs/economy-report.md) · [Audit](docs/audit.en.md) | Where the quota went, tokens-eq |
-| [ai-memory and Obsidian](docs/ai-memory-obsidian-setup.md) · [Ingestor](docs/session-ingestor.md) | Memory, MCP and old history |
-| [Companion skills](docs/skills-companion.md) · [Troubleshooting](docs/troubleshooting.md) | Third-party skills that pair well, and fixes |
-| [Evaluate the skill](docs/evaluation.md) · [ZIP packages](docs/marketplace.md) | Scenarios to compare skill versions; skill ZIPs for marketplaces |
+| [Architecture](docs/architecture.md) (PT) | How the pieces fit together |
+| [LLM chain](docs/llm-chain.md) (PT) | Models, shim, key and ai-memory limits |
+| [Live notes](docs/vault-live-notes.md) (PT) | One note per session, taxonomy, bridge to ai-memory |
+| [Background jobs](docs/background-jobs.md) (PT) | Jobs per OS, how they stop, logs |
+| [Delegation](docs/delegation.md) (PT) | Gemini and Codex on their own quota |
+| [Economy report](docs/economy-report.md) (PT) · [Audit](docs/audit.en.md) | Where the quota went, tokens-eq |
+| [ai-memory and Obsidian](docs/ai-memory-obsidian-setup.md) (PT) · [Ingestor](docs/session-ingestor.md) (PT) | Memory, MCP and old history |
+| [Companion skills](docs/skills-companion.md) (PT) · [Troubleshooting](docs/troubleshooting.md) (PT) | Third-party skills that pair well, and fixes |
+| [Evaluate the skill](docs/evaluation.md) (PT) · [ZIP packages](docs/zip-packages.md) (PT) | Scenarios to compare skill versions; skill ZIPs for marketplaces |
 
 ## Contributing and credits
 

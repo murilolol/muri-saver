@@ -2,7 +2,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/vendorizadas_aqui-2-brightgreen?style=flat-square" alt="2 skills vendorizadas" />
-  <img src="https://img.shields.io/badge/companheiras_de_terceiros-9-blue?style=flat-square" alt="9 skills companheiras" />
+  <img src="https://img.shields.io/badge/companheiras_de_terceiros-11-blue?style=flat-square" alt="11 skills companheiras" />
   <img src="https://img.shields.io/badge/gerenciador-npx_skills-000?style=flat-square" alt="npx skills" />
 </p>
 
@@ -38,6 +38,8 @@ documento.
 | 🧬 | `prototype` | ⚠️ ver [colisão](#colisão-do-prototype) | [mattpocock/skills](https://github.com/mattpocock/skills) | MIT | [skills/companion/prototype/](../skills/companion/prototype/README.md) |
 | ❓ | `grill-me` | ✅ uso hoje | reescrita própria (ver nota abaixo) | MIT (deste repo) | já vendorizada em [`skills/grill-me/`](../skills/grill-me/SKILL.md) |
 | 📝 | `grill-with-docs` | ✅ uso hoje | [mattpocock/skills](https://github.com/mattpocock/skills) | MIT | [skills/companion/grill-with-docs/](../skills/companion/grill-with-docs/README.md) |
+| 🎤 | `grilling` | ✅ instalada pelo `--with-companion-skills` | [mattpocock/skills](https://github.com/mattpocock/skills) | MIT | sem página aqui: `npx skills add mattpocock/skills@grilling` |
+| 🧱 | `domain-modeling` | ✅ instalada pelo `--with-companion-skills` | [mattpocock/skills](https://github.com/mattpocock/skills) | MIT | sem página aqui: `npx skills add mattpocock/skills@domain-modeling` |
 | 📐 | `openspec` | ✅ uso hoje | [Fission-AI/OpenSpec](https://github.com/Fission-AI/OpenSpec) | MIT | [skills/companion/openspec/](../skills/companion/openspec/README.md) |
 | 🕸️ | `graphify` | ✅ uso hoje | [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) (safishamsi) | Apache-2.0 | [skills/companion/graphify/](../skills/companion/graphify/README.md) |
 | 🎨 | `impeccable` | ✅ uso hoje | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | Apache-2.0 | [skills/companion/impeccable/](../skills/companion/impeccable/README.md) |
@@ -105,7 +107,7 @@ outras skills companheiras: documentação aqui, código na fonte oficial.
 
 ## Versão fixa do CLI
 
-O `--with-companion-skills` do instalador roda `npx -y skills@1.7.4 add <pacote> -y`,
+O `--with-companion-skills` do instalador (seis pacotes: `find-skills`, `tdd`, `prototype`, `grill-with-docs`, `grilling` e `domain-modeling`) roda `npx -y skills@1.7.4 add <pacote> -g -y`,
 com o CLI numa versão fixa (um `npx skills` sem versão roda o que estiver
 publicado no dia) e mostra o repositório de origem de cada pacote antes de
 instalar. As skills em si vêm da fonte do autor, então recebem as atualizações

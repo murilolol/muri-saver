@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { tempDir, cleanEnv, REPO_ROOT } from './_helpers.mjs';
+import { tempDir, cleanEnv, REPO_ROOT, FIXTURES } from './_helpers.mjs';
+import { findPython } from '../lib/exec.mjs';
 
-const skip = process.platform === 'win32' && 'python3 fora do PATH no Windows';
+const PY = findPython();
+const skip = !PY && 'sem Python no PATH';
 
 // HOME temporário com ~/.claude/hooks; o guarda roda do repo e cai no ~/.claude desse HOME.
 function setup({ settings, janela } = {}) {
@@ -15,7 +17,7 @@ function setup({ settings, janela } = {}) {
   if (janela) writeFileSync(join(home, '.claude', 'hooks', '.guarda-contexto-janela.json'), JSON.stringify({ s1: janela }));
   const transcript = join(home, 't.jsonl');
   const guard = () => {
-    const r = spawnSync('python3', [join(REPO_ROOT, 'hooks', 'guarda-contexto.py')], {
+    const r = spawnSync(PY, [join(REPO_ROOT, 'hooks', 'guarda-contexto.py')], {
       input: JSON.stringify({ prompt: 'oi', session_id: 's1', transcript_path: transcript }), encoding: 'utf8', env: cleanEnv(home),
     });
     return r.stdout ? JSON.parse(r.stdout) : null;
@@ -116,7 +118,7 @@ test('guarda: semanal avisa 1x em 70% e em 90% (% arredondado) e volta depois do
 });
 
 function statusline(home, payload) {
-  return spawnSync('python3', [join(REPO_ROOT, 'scripts', 'statusline.py')], {
+  return spawnSync(PY, [join(REPO_ROOT, 'scripts', 'statusline.py')], {
     input: JSON.stringify({ session_id: 's1', cwd: home, transcript_path: join(home, 'nada.jsonl'), model: { id: 'claude-x', display_name: 'X' }, ...payload }),
     encoding: 'utf8', env: cleanEnv(home, { COLUMNS: '200' }),
   }).stdout;
@@ -198,7 +200,7 @@ test('usage-status: fuso do muri-saver.json, % fracionário arredondado e plano 
   writeFileSync(join(home, '.claude', 'muri-saver.json'), JSON.stringify({ timezone: 'UTC' }));
   const usage = (util) => {
     writeFileSync(join(home, '.claude.json'), JSON.stringify(util === undefined ? {} : { cachedUsageUtilization: { utilization: util } }));
-    return spawnSync('python3', [join(REPO_ROOT, 'scripts', 'usage-status.py')], { encoding: 'utf8', env: cleanEnv(home) });
+    return spawnSync(PY, [join(REPO_ROOT, 'scripts', 'usage-status.py')], { encoding: 'utf8', env: cleanEnv(home) });
   };
   const r = usage({ five_hour: null, seven_day: { utilization: 42.6, resets_at: '2099-01-01T00:00:00+00:00' } });
   assert.equal(r.status, 0, r.stderr);
@@ -208,4 +210,17 @@ test('usage-status: fuso do muri-saver.json, % fracionário arredondado e plano 
   const vazio = usage(undefined); // sem cachedUsageUtilization: antes dava KeyError
   assert.equal(vazio.status, 0, vazio.stderr);
   assert.equal(vazio.stdout.match(/sem dado disponivel/g).length, 2);
+});
+
+test('usage-status --codex: plano e janelas pelo último token_count do rollout, sem tocar auth.json', { skip }, () => {
+  const home = tempDir();
+  const codex = join(FIXTURES, 'codex');
+  const r = spawnSync(PY, [join(REPO_ROOT, 'scripts', 'usage-status.py'), '--codex'], { encoding: 'utf8', env: cleanEnv(home, { CODEX_HOME: codex, MURI_SAVER_TZ: 'UTC' }) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /plano: plus \(UTC\)/);
+  assert.match(r.stdout, /Janela de 5h : {3}5% usado/);
+  assert.match(r.stdout, /Semanal \(7d\) : {2}17% usado/);
+  const vazio = spawnSync(PY, [join(REPO_ROOT, 'scripts', 'usage-status.py'), '--codex'], { encoding: 'utf8', env: cleanEnv(home, { CODEX_HOME: join(home, 'nada') }) });
+  assert.equal(vazio.status, 0, vazio.stderr);
+  assert.match(vazio.stdout, /sem rollout com rate_limits/);
 });

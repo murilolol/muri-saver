@@ -4,6 +4,8 @@ O agente principal (normalmente o Claude Code, o "maestro") planeja, decide,
 revisa e conversa. Trabalho mecânico ou pesado vai para outro agente, rodando
 headless **na cota dele**, e só um resumo curto volta para o contexto do maestro.
 
+> **Opcional, sob pedido.** Precisa das CLIs `agy` (Antigravity, para o `gemini`) e `codex` instaladas e logadas, cada uma na sua cota. Sem elas, o muri-saver funciona igual; só a delegação não roda. O instalador copia o script, mas não instala nem loga nenhuma CLI.
+
 ```bash
 node ~/.claude/scripts/muri-delegate.mjs gemini "explique como o módulo de auth valida tokens"
 node ~/.claude/scripts/muri-delegate.mjs gemini --effort low --file erro.log "resuma este log em 10 linhas"

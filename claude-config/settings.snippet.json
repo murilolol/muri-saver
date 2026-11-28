@@ -82,6 +82,25 @@
   },
   "_nota_ai_memory_hooks": "Os hooks de SessionStart/Stop/PreToolUse/PostToolUse/etc do PRÓPRIO ai-memory (que chamam o binário `ai-memory hook --event ...`) NÃO estão neste snippet de propósito — eles são gerados e mantidos pelo instalador oficial do ai-memory. Depois de instalar o binário, rode `ai-memory install-hooks --agent claude-code --apply` e `ai-memory install-mcp --client claude-code --session-aware --apply` (ver docs/ai-memory-obsidian-setup.md) pra essa parte ser adicionada automaticamente e corretamente versionada.",
   "_nota_nota_viva": "Stop grava o dump e, a cada 15 min de sessão, dispara a narrativa num processo à parte (o Stop volta na hora). SessionEnd gera a versão final. Os dois apontam pro mesmo hook.",
+  "_opt_in_guard": {
+    "_comment": "Só o instalador com --with-guard (opt-in) mescla este bloco no settings.json. O hook nega comandos destrutivos (remoção recursiva forçada, push forçado, reset duro, limpeza forçada do git, exclusão de branch) até você confirmar; aí o agente repete o comando com MURI_OK=1 no trecho destrutivo. É um freio contra acidente, não uma fronteira de segurança.",
+    "hooks": {
+      "PreToolUse": [
+        {
+          "matcher": "Bash",
+          "hooks": [
+            {
+              "type": "command",
+              "command": "python3",
+              "args": [
+                "<HOME>/.claude/hooks/guarda-destrutivo.py"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
   "_recomendado": {
     "_comment": "O instalador não mexe nestas chaves: copie pro seu settings.json se quiser o mesmo setup do autor.",
     "autoCompactWindow": 250000,

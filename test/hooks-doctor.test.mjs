@@ -86,8 +86,11 @@ test('doctor: ai-memory é opcional (AVISO), mostra a versão, confere o schema 
   const data = join(home, 'aim-data');
   const fake = { MURI_SAVER_AI_MEMORY_BIN: join(REPO_ROOT, 'tools', 'test-bin', 'fake-ai-memory.mjs'), FAKE_AIM_DATA: data };
   out = doctor({ ...fake, FAKE_AIM_VERSION: '4.0.1' });
-  assert.match(out, /AVISO binário ai-memory — .*\(v4\.0\.1\); o muri-saver foi testado com a 3\.2\.x/);
+  assert.match(out, /AVISO binário ai-memory — .*\(v4\.0\.1\); acima da faixa testada \(3\.2 a 3\.6\) e o schema não foi conferido/);
   assert.match(out, /AVISO banco do ai-memory ainda não existe/);
+  assert.match(doctor({ ...fake, FAKE_AIM_VERSION: '3.6.4' }), /OK +binário ai-memory — .*\(v3\.6\.4\)$/m, '3.6.x está na faixa: sem falso positivo');
+  assert.match(doctor({ ...fake, FAKE_AIM_VERSION: '3.10.0' }), /AVISO binário ai-memory — .*acima da faixa testada/, '3.10 > 3.6: compara número, não texto');
+  assert.match(doctor({ ...fake, FAKE_AIM_VERSION: '3.1.9' }), /AVISO binário ai-memory — .*\(v3\.1\.9\); o muri-saver foi testado com a 3\.2 a 3\.6/);
 
   writeFileSync(join(home, '.gemini', 'config', 'hooks.json'), JSON.stringify({ 'ai-memory': { Stop: [{ type: 'command', command: '/bin/ai-memory hook --event stop' }] } }));
   assert.match(doctor(fake), /AVISO hooks do ai-memory no Antigravity sem o aim-guard/);
@@ -107,6 +110,7 @@ test('doctor: ai-memory é opcional (AVISO), mostra a versão, confere o schema 
   out = doctor(fake);
   assert.match(out, /OK +binário ai-memory — .*\(v3\.2\.0\)/);
   assert.match(out, /OK +schema do ai-memory/);
+  assert.match(doctor({ ...fake, FAKE_AIM_VERSION: '4.0.1' }), /OK +binário ai-memory — .*\(v4\.0\.1\); acima da faixa testada \(3\.2 a 3\.6\), mas o schema que o muri-saver lê confere/);
 });
 
 test('notify só chama o notificador do SO fora do Orca e sem MURI_NOTIFY=0, sem aspas na mensagem', { skip: process.platform === 'win32' && 'sem toast no Windows' }, () => {
@@ -166,4 +170,25 @@ test('cli dispatches subcommands and reports its version', () => {
   assert.equal(run('bin/cli.mjs', ['--version'], { home }).stdout.trim(), pkg.version);
   assert.match(run('bin/cli.mjs', ['ingest', '--help'], { home }).stdout, /--enrich/);
   assert.equal(run('bin/cli.mjs', ['nope'], { home }).status, 1);
+});
+
+test('doctor: guarda-destrutivo desligado é INFO (opt-in), ligado é OK, e planos do Codex e do Gemini (INFO) só aparecem quando há dado', () => {
+  const home = fixtureHome();
+  run('bin/install.mjs', [], { home });
+  let out = run('bin/doctor.mjs', [], { home }).out;
+  assert.match(out, /INFO +guarda-destrutivo desligado \(opt-in\) — .*--with-guard/);
+  assert.doesNotMatch(out, /Gemini\/Antigravity: plano/);
+  assert.doesNotMatch(out, /AVISO.*guarda-destrutivo/);
+
+  const rollout = join(home, '.codex', 'sessions', '2026', '11', '27', 'rollout-2026-11-27T10-00-00-doctor.jsonl');
+  mkdirSync(join(rollout, '..'), { recursive: true });
+  writeFileSync(rollout, JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', rate_limits: { plan_type: 'plus', primary: { used_percent: 3, window_minutes: 300, resets_at: 1 } } } }) + '\n');
+  run('bin/install.mjs', ['--update', '--with-guard', '--gemini-plan', 'AI Pro'], { home });
+  out = run('bin/doctor.mjs', [], { home }).out;
+  assert.match(out, /OK +guarda-destrutivo ligado/);
+  assert.match(out, /INFO +Codex: plano plus \(rate_limits do último rollout\)/);
+  assert.match(out, /INFO +Gemini\/Antigravity: plano AI Pro \(informado\)/);
+
+  rmSync(join(home, '.claude', 'hooks', 'guarda-destrutivo.py'));
+  assert.match(run('bin/doctor.mjs', [], { home }).out, /AVISO +guarda-destrutivo registrado em settings\.json, mas .* não existe/);
 });

@@ -1,0 +1,39 @@
+name: Detecção de plano
+description: A detecção do seu plano (Claude, Codex, Gemini) errou ou falhou
+labels: [plan-detection]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!WARNING]
+        > **Não cole token, chave, e-mail, nome de organização nem o conteúdo de `auth.json`.** Informe só os NOMES dos campos e os valores de plano (ex.: `max`, `pro`, `plus`).
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agente
+      options: [Claude Code, Codex, Antigravity / Gemini]
+    validations:
+      required: true
+  - type: input
+    id: detected
+    attributes:
+      label: Plano que o muri-saver detectou
+      placeholder: Max 5x / (nada)
+    validations:
+      required: true
+  - type: input
+    id: real
+    attributes:
+      label: Plano que você realmente tem
+      placeholder: Max 20x
+    validations:
+      required: true
+  - type: textarea
+    id: fields
+    attributes:
+      label: Nomes dos campos que o agente mostra sobre o plano
+      description: "Ex.: as chaves da saída de `claude auth status --json`, sem os valores de e-mail/org. Para o Codex, o valor de `plan_type` nos rollouts."
+  - type: input
+    id: os
+    attributes:
+      label: SO e versão do muri-saver

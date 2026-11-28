@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Instalação guiada por agente / agent-guided install
+    url: https://github.com/murilolol/muri-saver/blob/main/INSTALL-AI.md
+    about: Passo a passo para um agente instalar e conferir tudo.
+  - name: Solução de problemas / troubleshooting
+    url: https://github.com/murilolol/muri-saver/blob/main/docs/troubleshooting.md
+    about: Veja aqui antes de abrir uma issue.
+  - name: Vulnerabilidade de segurança / security vulnerability
+    url: https://github.com/murilolol/muri-saver/security/advisories/new
+    about: Reporte em privado. Não abra issue pública.

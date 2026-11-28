@@ -1,0 +1,49 @@
+name: Bug
+description: Algo não funcionou como a documentação diz
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Não cole transcrições, chaves de API, e-mails nem conteúdo do seu vault. Tire caminhos ou nomes que não quiser expor.
+  - type: textarea
+    id: happened
+    attributes:
+      label: O que aconteceu e o que você esperava
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: SO
+      placeholder: macOS 15 / Windows 11 / Ubuntu 24.04
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agente
+      options: [Claude Code, Antigravity, Codex, Desktop]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versões
+      description: "Saída de `node --version` e `node bin/cli.mjs --version`."
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Saída do `node bin/doctor.mjs`
+      render: text

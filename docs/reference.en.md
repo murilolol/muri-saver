@@ -10,14 +10,18 @@ Installer options, commands, configuration and per-OS details. To install, start
 | `--vault <path>` | off | Obsidian vault used by hooks and the ingestor |
 | `--timezone <IANA>` | system zone | File names and daily notes |
 | `--language <tag>` | `pt-BR` | Narrative language (e.g. `en`) |
-| `--plan <profile>` | the saved one, or the detected one; otherwise `auto` | `pro`, `max`, `ultra`, `team`, `enterprise`, `api` or `auto` ([plan and context](../README.en.md#claude-plan-and-context)) |
+| `--plan <profile>` | the saved one, or the detected one; otherwise `auto` | `pro`, `max`, `ultra`, `team`, `enterprise`, `api` or `auto`; also `5x`/`20x` ([plan and context](../README.en.md#claude-plan-and-context)) |
 | `--apply-compact` | no | Writes the profile's `autoCompactWindow` to `settings.json`, only if you don't have one |
 | `--alias <name>` | `muri-saver` | Install under your own name; the original still works |
 | `--narrative-chain <list>` | `agy` Argon → `agy` Flash → Gemini API | Vault narrative models; `off` keeps only the local dump |
 | `--ai-memory-chain <list>` | Gemini API → `agy` | Models the shim offers to ai-memory |
 | `--llm-key-file <path>` | — | `KEY=value` file to read `GEMINI_API_KEY` from (the key is never copied) |
 | `--with-jobs` / `--jobs <list>` / `--no-jobs` | none | Background jobs in the OS scheduler |
-| `--with-companion-skills` | no | Installs `find-skills`, `tdd`, `prototype`, `grill-with-docs` |
+| `--with-companion-skills` | no | Installs `find-skills`, `tdd`, `prototype`, `grill-with-docs`, `grilling`, `domain-modeling` |
+| `--with-guard` / `--no-guard` | off | Opt-in: destructive-command guard (Bash `PreToolUse`, Claude Code only) that denies recursive `rm` with `-f`, forced `git push` and the like; `MURI_OK=1` on that segment lets it through. `--update` keeps it; `--no-guard` turns it off |
+| `--no-codex` / `--no-antigravity` | | Skip that agent even if detected; it is kept in `declined` in `muri-saver.json` and `--update` respects it (`--with-codex`/`--with-antigravity` undo it) |
+| `--gemini-plan <name>` | — | Gemini/Antigravity plan, free text; only saved and shown by `doctor` |
+| `--yes` | | Ask nothing (also `MURI_SAVER_NO_PROMPT=1`). Without it, a first install in a terminal asks for the plan, agents, whether the narrative may use an external LLM and companion skills |
 | `--update` / `--uninstall` | | Reuse the saved config / remove only what you didn't edit |
 | `--dry-run` | | Show everything, write nothing |
 
@@ -110,7 +114,7 @@ files (`.timer`, task XML) are covered by tests.
 ## Local development
 
 ```bash
-npm test                                      # 93 tests, node:test
+npm test                                      # 167 tests, node:test
 node bin/install.mjs --dry-run --with-all
 HOME="$(mktemp -d)" MURI_SAVER_SCHEDULER=dry node scripts/muri-jobs.mjs install --all   # writes the job files into a temp home
 node scripts/vault-backfill.mjs --dry-run

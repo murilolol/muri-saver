@@ -1,6 +1,6 @@
 {
   "name": "muri-saver",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Governança de tokens, memória persistente (ai-memory), cadeia de LLMs com fallback e nota viva no Obsidian para Claude Code, Codex e Antigravity. macOS, Linux e Windows.",
   "type": "module",
   "license": "MIT",
@@ -47,6 +47,9 @@
     "claude-config/",
     "antigravity-config/",
     "codex-config/",
+    ".claude-plugin/",
+    ".codex-plugin/",
+    ".agents/plugins/",
     "mcp/",
     "docs/",
     "examples/",
@@ -56,10 +59,12 @@
     "INSTALL-AI.md",
     "LICENSE",
     "CHANGELOG.md",
-    "CONTRIBUTING.md"
+    "CONTRIBUTING.md",
+    "SECURITY.md"
   ],
   "scripts": {
     "test": "node --test",
+    "check": "node tools/check.mjs",
     "install-config": "node bin/install.mjs",
     "install-config:dry-run": "node bin/install.mjs --dry-run",
     "install:all": "node bin/install.mjs --with-all",

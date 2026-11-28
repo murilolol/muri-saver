@@ -21,7 +21,7 @@
 // Segredos (chaves, tokens, senhas) são mascarados antes de ir para o vault e
 // antes de ir para o LLM. Nunca bloqueia nem falha a sessão do agente.
 
-import { readFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readdirSync, appendFileSync, statSync, unlinkSync, utimesSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readdirSync, appendFileSync, statSync, unlinkSync, renameSync, utimesSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
@@ -205,7 +205,7 @@ function extractLocalMetadata(transcriptPath, cwd) {
     }
   }
   try {
-    const out = execFileSync('git', ['-C', cwd, 'status', '--porcelain'], {
+    const out = execFileSync('git', ['--no-optional-locks', '-C', cwd, 'status', '--porcelain'], {
       encoding: 'utf8', timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
     });
     out.split('\n').filter(Boolean).forEach((l) => filesTouched.add(l.slice(3).trim()));
@@ -832,13 +832,37 @@ async function bridgeNarrativeToAiMemory({ agentTag, agentLabel, id, idShort, no
 
 // ------------------------------------------------------------------ worker
 
+// Lock = pid do worker (o do hook até o spawn). Vivo: pid existe e mtime dentro do limite;
+// lock vazio só vale por 10 s (o hook ainda gravando). Pid reaproveitado segura até o mtime vencer.
+function lockVivo(lockPath) {
+  try {
+    const age = Date.now() - statSync(lockPath).mtimeMs;
+    const pid = parseInt(readFileSync(lockPath, 'utf8'), 10);
+    if (!pid) return age < 10000;
+    if (age >= WORKER_LOCK_MAX_AGE_MS) return false;
+    try { process.kill(pid, 0); } catch (e) { if (e.code === 'ESRCH') return false; }
+    return true;
+  } catch { return false; }
+}
+
 // Dispara este mesmo script destacado pra gerar a narrativa sem segurar o
-// Stop. O lock por sessão evita workers duplicados (o Stop roda a cada turno).
+// Stop. O lock por sessão (criado com 'wx') evita workers duplicados (o Stop roda a cada turno).
 function spawnSummaryWorker(input, key) {
   const lockPath = join(os.tmpdir(), `muri-vault-gen-${key}.lock`);
+  let owned = false;
   try {
-    if (existsSync(lockPath) && Date.now() - statSync(lockPath).mtimeMs < WORKER_LOCK_MAX_AGE_MS) return true;
-    writeFileSync(lockPath, String(process.pid));
+    for (let i = 0; ; i++) {
+      try { writeFileSync(lockPath, String(process.pid), { flag: 'wx' }); owned = true; break; } catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+        if (i || lockVivo(lockPath)) return true;
+        // lock órfão (dono morto ou velho demais): renomear primeiro, pra não apagar o lock novo que outro hook acabou de criar
+        const orfao = `${lockPath}.${process.pid}`;
+        try { renameSync(lockPath, orfao); } catch (e2) { if (e2.code === 'ENOENT') return true; throw e2; }
+        // entre o lockVivo e o rename outro hook pode ter trocado o lock: se o renomeado está vivo, devolve
+        if (lockVivo(orfao)) { try { renameSync(orfao, lockPath); } catch {} return true; }
+        unlinkSync(orfao);
+      }
+    }
     const inputPath = join(os.tmpdir(), `muri-vault-gen-${key}-${Date.now()}.json`);
     writeFileSync(inputPath, JSON.stringify(input), { mode: 0o600 });
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), inputPath], {
@@ -846,9 +870,10 @@ function spawnSummaryWorker(input, key) {
       env: { ...process.env, MURI_VAULT_WORKER: '1', MURI_VAULT_LOCK: lockPath },
     });
     child.unref();
+    if (child.pid) writeFileSync(lockPath, String(child.pid));
     return true;
   } catch {
-    try { unlinkSync(lockPath); } catch { /* sem lock */ }
+    if (owned) try { unlinkSync(lockPath); } catch { /* sem lock */ }
     return false;
   }
 }
@@ -928,7 +953,7 @@ async function main() {
 
   // O hook nunca gera em linha (o modelo leva minutos): delega pro worker.
   if (!IS_WORKER) {
-    if (isFinal && existsSync(join(os.tmpdir(), `muri-vault-gen-${stateKey}.lock`))) {
+    if (isFinal && lockVivo(join(os.tmpdir(), `muri-vault-gen-${stateKey}.lock`))) {
       writeState(stateKey, { ...state, pendingFinal: true }); // o worker em andamento refaz no fim
       return allow();
     }
@@ -980,12 +1005,18 @@ async function main() {
   return allow();
 }
 
-// allow() sai via process.exit; o lock do worker é liberado no 'exit'.
+// allow() sai via process.exit; o lock do worker é liberado no 'exit', só se for o próprio.
 if (IS_WORKER && process.env.MURI_VAULT_LOCK) {
-  process.on('exit', () => { try { unlinkSync(process.env.MURI_VAULT_LOCK); } catch { /* já liberado */ } });
+  process.on('exit', () => {
+    try {
+      const lock = process.env.MURI_VAULT_LOCK;
+      if (parseInt(readFileSync(lock, 'utf8'), 10) === process.pid) unlinkSync(lock);
+    } catch { /* já liberado */ }
+  });
 }
 
 main().catch((err) => {
+  logError(`main: ${err?.name || 'Error'} ${err?.code || ''} ${String(err?.stack || '').split('\n').slice(1, 4).map((l) => l.trim()).join(' | ')}`);
   process.stderr.write(`muri-saver: falha ao gravar no vault (${err?.code || 'ERRO'}); rode muri-saver doctor (ou node bin/doctor.mjs).\n`);
   allow();
 });

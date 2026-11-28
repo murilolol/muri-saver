@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, cpSync, utimesSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO_ROOT, run, tempDir, writeFile } from './_helpers.mjs';
-import { PLAN_PROFILES, planFromName, detectPlan } from '../lib/plan.mjs';
+import { REPO_ROOT, FIXTURES, run, tempDir, writeFile } from './_helpers.mjs';
+import { PLAN_PROFILES, planFromName, detectPlan, parsePlanArg, geminiPlanFromConfig, detectCodexPlan } from '../lib/plan.mjs';
 
 // Um `claude` falso: `auth status` imprime `json`, `--text` imprime `text`; sem saída, sai com 1.
 // `code` força o código de saída: o CLI real deslogado imprime o JSON e sai com 1.
@@ -151,4 +151,47 @@ test('uninstall removes autoCompactWindow only while it is still the installed v
   writeFile(settings2, JSON.stringify({ ...readJson(settings2), autoCompactWindow: 350000 }));
   run('bin/install.mjs', ['--uninstall'], { home: home2 });
   assert.equal(readJson(settings2).autoCompactWindow, 350000, 'valor editado por você fica');
+});
+
+test('parsePlanArg accepts profile ids and aliases (5x, 20x, max5x, max_20x), rejects the rest', () => {
+  for (const [v, id] of [['5x', 'max'], ['max5x', 'max'], ['max_5x', 'max'], ['20x', 'ultra'], ['Max20x', 'ultra'], ['max_20x', 'ultra'], ['pro', 'pro'], ['api', 'api'], ['auto', 'auto'], [' Team ', 'team']]) {
+    assert.equal(parsePlanArg(v), id, v);
+  }
+  for (const v of ['', undefined, 'free', '__proto__']) assert.equal(parsePlanArg(v), null, String(v));
+  assert.equal(geminiPlanFromConfig({ geminiPlan: ' AI Pro ' }), 'AI Pro');
+  assert.equal(geminiPlanFromConfig({}), null);
+  assert.equal(geminiPlanFromConfig(null), null);
+});
+
+test('detectCodexPlan reads the last token_count of the newest rollout and never auth.json', () => {
+  const codex = tempDir();
+  cpSync(join(FIXTURES, 'codex'), codex, { recursive: true });
+  writeFile(join(codex, 'auth.json'), '{ isso nao e JSON e nao pode ser lido');
+  const win = { used_percent: 5, window_minutes: 300, resets_at: 1795682217 };
+  assert.deepEqual(detectCodexPlan({ codexDir: codex }), {
+    planType: 'plus',
+    primary: { usedPercent: 5, windowMinutes: 300, resetsAt: 1795682217 },
+    secondary: { usedPercent: 17, windowMinutes: 10080, resetsAt: 1795920739 },
+  });
+  // Mais novo por mtime vence, mesmo vindo de outro dia; rollout sem token_count cai pro anterior.
+  const dir = join(codex, 'sessions', '2026', '11', '20');
+  const velho = join(dir, 'rollout-2026-11-20T00-00-00-x.jsonl');
+  const row = (plan) => JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', rate_limits: { primary: win, plan_type: plan } } }) + '\n';
+  writeFile(velho, row('pro'));
+  const t = Date.now() / 1000;
+  utimesSync(velho, t + 100, t + 100);
+  assert.equal(detectCodexPlan({ codexDir: codex }).planType, 'pro');
+  const vazio = join(dir, 'rollout-2026-11-20T01-00-00-y.jsonl');
+  writeFile(vazio, '{"type":"session_meta"}\n');
+  utimesSync(vazio, t + 200, t + 200);
+  assert.equal(detectCodexPlan({ codexDir: codex }).planType, 'pro');
+  // Só o fim do arquivo é lido: token_count no começo, antes dos últimos 256KB, não conta; linha cortada no corte é ignorada.
+  writeFile(velho, row('team') + JSON.stringify({ type: 'event_msg', payload: { type: 'agent_message', message: 'x'.repeat(300 * 1024) } }) + '\n');
+  utimesSync(velho, t + 300, t + 300);
+  assert.equal(detectCodexPlan({ codexDir: codex }).planType, 'plus', 'cai pro rollout anterior com token_count no fim');
+  appendFileSync(velho, row('enterprise'));
+  assert.equal(detectCodexPlan({ codexDir: codex }).planType, 'enterprise');
+  // Via CODEX_HOME e sem nada por perto.
+  assert.equal(detectCodexPlan({ env: { CODEX_HOME: codex } }).planType, 'enterprise');
+  assert.equal(detectCodexPlan({ home: tempDir(), env: {} }), null);
 });

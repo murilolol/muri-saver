@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-labelledby="bt bd" font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif">
 <title id="bt">muri-saver</title>
-<desc id="bd">Less quota, no lost context and a diary of everything. 3 agents, 3 platforms, 0 dependencies, 93 tests.</desc>
+<desc id="bd">Less quota, no lost context and a diary of everything. 3 agents, 3 platforms, 0 dependencies, 167 tests.</desc>
 <defs><radialGradient id="brilho"><stop offset="0" stop-color="#d97757" stop-opacity="0.24"/><stop offset="1" stop-color="#d97757" stop-opacity="0"/></radialGradient></defs>
 <rect width="1280" height="360" rx="18" fill="#100f0e"/>
 <circle cx="1080" cy="180" r="240" fill="url(#brilho)"/>
@@ -14,6 +14,6 @@
 <text x="262" y="310" font-size="16" fill="#a8a49d">platforms</text>
 <text x="452" y="282" font-size="40" font-weight="800" fill="#faf9f7">0</text>
 <text x="452" y="310" font-size="16" fill="#a8a49d">dependencies</text>
-<text x="642" y="282" font-size="40" font-weight="800" fill="#faf9f7">93</text>
+<text x="642" y="282" font-size="40" font-weight="800" fill="#faf9f7">167</text>
 <text x="642" y="310" font-size="16" fill="#a8a49d">tests</text>
 </svg>

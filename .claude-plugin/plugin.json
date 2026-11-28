@@ -1,0 +1,13 @@
+{
+  "name": "muri-saver",
+  "version": "3.4.0",
+  "description": "Token, cost and plan-limit saving mode plus a native-question grill-me interview for coding agents. Ships the two skills (the plugin root also exposes bin/ executables on the Bash PATH); hooks and background jobs come from the installer.",
+  "author": {
+    "name": "Murilo Silva",
+    "url": "https://github.com/murilolol"
+  },
+  "homepage": "https://github.com/murilolol/muri-saver#readme",
+  "repository": "https://github.com/murilolol/muri-saver",
+  "license": "MIT",
+  "skills": ["./skills/muri-saver", "./skills/grill-me"]
+}

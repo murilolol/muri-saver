@@ -8,6 +8,8 @@ question interface and model options; don't assume Claude Code commands.
 - Finish authorized work with verification proportional to risk. Preserve
   user files, settings, credentials and history; no force-push or hard reset
   without explicit authorization.
+- Destructive commands (recursive forced delete, force-push, hard reset,
+  forced clean, branch delete) only with explicit user confirmation.
 - Search before reading large files; reuse what is already in context; trim
   long output to the relevant lines. Page text for facts, screenshots only for
   visual checks.

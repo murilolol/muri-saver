@@ -1,0 +1,20 @@
+{
+  "name": "muri-saver",
+  "interface": {
+    "displayName": "muri-saver"
+  },
+  "plugins": [
+    {
+      "name": "muri-saver",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
