@@ -7,6 +7,7 @@ Todas as mudanças relevantes do muri-saver. Formato inspirado em
 
 ### Adicionado
 - README: tabela de antes e depois (ago e dez/2026), com o método e os limites em `docs/economy-report.md`.
+- README: como conferir a própria configuração (`checkup.mjs`) e ensaiar o upgrade do ai-memory, do repositório muri-skills.
 
 ### Corrigido
 - `muri-economy-report.py`: o peso do cache read agora é por modelo (0,05 em Opus/Sonnet 5.5 e 5.6, 0,025

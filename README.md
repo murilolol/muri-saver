@@ -146,6 +146,19 @@ Comparei duas janelas de cerca de 30 dias do meu uso em 2026, com os mesmos peso
 
 Com o mesmo modelo dos dois lados, cada turno ficou **de 18% a 30% mais barato**, conforme o preço da leitura de cache. Na prática o turno saiu 12% mais caro, porque troquei o Sonnet 5 pelo Opus: o contexto menor pagou só parte da troca. É uma estimativa, não um teste A/B: os modelos, os projetos e o próprio Claude Code mudaram no período, e parte da queda vem de compactar mais cedo, que hoje também é o padrão dele. A tabela é da conversa principal, menos a última linha: os subagentes assumiram parte do trabalho. Método e limites no [relatório de economia](docs/economy-report.md#antes-e-depois-ago-a-dez2026).
 
+### Confira a sua configuração
+
+O `checkup.mjs`, do repositório irmão [muri-skills](https://github.com/murilolol/muri-skills), lê a sua configuração e aponta o que pesa à toa, com o conserto de cada item. Não altera nada.
+
+```bash
+git clone --depth 1 https://github.com/murilolol/muri-skills.git
+node muri-skills/skills/muri-saver/scripts/checkup.mjs
+```
+
+Ele confere, entre outras coisas, cache de 1 h em subagentes, skills do claude.ai carregadas em toda sessão, `AGENTS.md` repetindo o `CLAUDE.md`, ai-memory sem a ponte de sessão e hook apontando para arquivo que sumiu. O que cada chave faz, como mudar e como desfazer está no [guia de configurações](https://github.com/murilolol/muri-skills/blob/main/skills/muri-saver/references/settings.md) (em inglês).
+
+Vai atualizar o ai-memory? O `ai-memory-ensaio.mjs`, na mesma pasta, testa a migração numa cópia do backup antes de você mexer nos dados reais ([passo a passo](https://github.com/murilolol/muri-skills/blob/main/skills/muri-saver/references/ai-memory-upgrade.md), em inglês). Os dois scripts só foram testados no macOS até agora.
+
 ## Plano do Claude e contexto
 
 **A janela vem do modelo, não do plano.** Os modelos mais novos rodam com 1M de contexto em qualquer plano pago; outros têm 500K ou 200K. O ponto em que o Claude Code compacta vem do `autoCompactWindow` do seu `settings.json` (sem ele, perto de 967k num modelo de 1M). **O plano define a cota:**

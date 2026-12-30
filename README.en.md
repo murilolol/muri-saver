@@ -146,6 +146,19 @@ I compared two windows of about 30 days of my own 2026 usage, with the same weig
 
 With the same model on both sides, each turn got **18% to 30% cheaper**, depending on the cache-read price. In practice a turn cost 12% more, because I moved from Sonnet 5 to Opus: the smaller context paid for only part of that switch. It is an estimate, not an A/B test: the models, the projects and Claude Code itself changed in between, and part of the drop comes from compacting earlier, which is now its default too. The table covers the main conversation, except for the last row: subagents took over part of the work. Method and limits in the [economy report](docs/economy-report.md#antes-e-depois-ago-a-dez2026) (PT).
 
+### Check your own setup
+
+`checkup.mjs`, from the sister repository [muri-skills](https://github.com/murilolol/muri-skills), reads your configuration and points out what costs you for nothing, with a fix for each item. It changes nothing.
+
+```bash
+git clone --depth 1 https://github.com/murilolol/muri-skills.git
+node muri-skills/skills/muri-saver/scripts/checkup.mjs
+```
+
+Among other things, it checks for a 1 h cache on subagents, claude.ai skills loaded in every session, an `AGENTS.md` repeating `CLAUDE.md`, ai-memory without the session bridge and hooks pointing to a missing file. What each key does, how to change it and how to undo it is in the [settings guide](https://github.com/murilolol/muri-skills/blob/main/skills/muri-saver/references/settings.md).
+
+Upgrading ai-memory? `ai-memory-ensaio.mjs`, in the same folder, tests the migration on a copy of your backup before you touch the real data ([step by step](https://github.com/murilolol/muri-skills/blob/main/skills/muri-saver/references/ai-memory-upgrade.md)). Both scripts have only been tested on macOS so far.
+
 ## Claude plan and context
 
 **The window comes from the model, not the plan.** The newest models run with 1M context on any paid plan; others have 500K or 200K. The point where Claude Code compacts comes from the `autoCompactWindow` in your `settings.json` (without it, around 967k on a 1M model). **The plan sets the quota:**
