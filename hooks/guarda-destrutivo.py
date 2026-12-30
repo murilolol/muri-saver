@@ -8,14 +8,14 @@ git checkout -- / checkout ., git checkout/switch -f, git restore ., git stash d
 O agente pergunta ao usuario e, aprovado, repete com o prefixo MURI_OK=1 NO TRECHO destrutivo:
 o prefixo vale so para o segmento (separado por ; && || | & e quebra de linha) que o carrega,
 entao "MURI_OK=1 ls && rm -rf x" continua negado; uma substituicao $(...) ou `...` dentro do segmento
-liberado e checada a parte. O corpo de heredoc (<<EOF ... EOF) e dado, nao comando: e ignorado.
+liberado e checada a parte. O corpo de heredoc (<<EOF ... EOF) e dado e e ignorado,
+menos quando vai para um shell (bash <<EOF, cat <<EOF | sh).
 
 E um freio contra acidente, NAO uma fronteira de seguranca: o proprio agente digita o prefixo,
 e o hook nao entende expansao, variaveis nem scripts chamados (bash script.sh).
 Limites conhecidos (conservador, prefere negar):
 - shortcut: o split nao entende aspas; 'echo "rm -rf x"', 'grep rm -rf f' e
-  'git commit -m "git reset --hard"' dao falso positivo (em heredoc nao: o corpo e ignorado,
-  entao 'bash <<EOF' com o comando dentro passa; so $() sem parenteses aninhados e checado). Saida: MURI_OK=1 no trecho.
+  'git commit -m "git reset --hard"' dao falso positivo (em heredoc de dado nao: o corpo e ignorado; so $() sem parenteses aninhados e checado). Saida: MURI_OK=1 no trecho.
   Vale revisar se isso incomodar de verdade (tokenizar com shlex).
 - bash -c '...' e eval '...' caem na mesma busca por substring do segmento, sem recursao.
 Falha aberto: payload invalido ou erro interno sai 0 sem saida.
@@ -32,6 +32,7 @@ MOTIVO = (
 SEPARADOR = re.compile(r"&&|\|\||[;|\n&]")
 LIBERADO = re.compile(r"^\s*(?:\w+=\S*\s+)*MURI_OK=1\s")
 HEREDOC = re.compile(r"(?<!<)<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n[ \t]*\2[ \t]*(?=\n|$)", re.S)
+SHELL = re.compile(r"(?:^|[\s;&|(/])(?:ba|da|k|z)?sh(?=\s|$)")
 SUBST = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
 # rm precedido de inicio, espaco, aspas, (, ` ou barra invertida (\rm pula alias); cobre bash -c 'rm ...'; aceita caminho (/bin/rm).
 RM = re.compile(r"(?:^|[\s\"'(`\\])(?:\S*/)?rm\s+(.*)")
@@ -64,9 +65,16 @@ def segmento_destrutivo(seg):
     return None
 
 
+def sem_heredoc(m):
+    """Descarta o corpo do heredoc (dado), menos quando a linha o entrega a um shell: ai ele e comando."""
+    inicio = m.string.rfind("\n", 0, m.start()) + 1
+    cabeca = m.group(0).split("\n", 1)[0]
+    return m.group(0) if SHELL.search(m.string[inicio:m.start()] + cabeca) else cabeca
+
+
 def decidir(comando):
     """Retorna o nome da operacao negada ou None."""
-    for seg in SEPARADOR.split(HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0], comando)):
+    for seg in SEPARADOR.split(HEREDOC.sub(sem_heredoc, comando)):
         if LIBERADO.match(seg):
             # a aprovacao vale para o segmento, nao para o que ele executa por substituicao
             for sub in SUBST.findall(seg):

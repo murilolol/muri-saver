@@ -144,7 +144,7 @@ Mapeamento das perguntas 8 e 9 para comandos (depois do passo 2):
 |---|---|
 | Google | `node bin/cli.mjs llm chain` e, se houver chave em arquivo, `node bin/install.mjs --update --llm-key-file <caminho>` |
 | Local/OpenRouter | editar `llm.openai` e `llm.narrative`/`llm.aiMemory` no `~/.claude/muri-saver.json` (ver docs/llm-chain.md), depois `node bin/cli.mjs llm chain` |
-| Claude Haiku | `node bin/install.mjs --update --narrative-chain claude:claude-haiku-4-5` |
+| Claude Haiku | `node bin/install.mjs --update --narrative-chain claude:claude-haiku-5-5` |
 | Só dump local, sem LLM externo | `node bin/install.mjs --update --narrative-chain off` |
 | Jobs recomendados | `node bin/install.mjs --update --with-jobs` |
 | Shim como serviço | `node bin/cli.mjs jobs install llm-shim` |

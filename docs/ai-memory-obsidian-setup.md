@@ -178,9 +178,10 @@ node bin/doctor.mjs             # versão, schema do SQLite e aim-guard
 O `upgrade` só vale para a instalação nativa pelo release do GitHub; Homebrew,
 AUR e afins atualizam pelo próprio gerenciador (depois, os mesmos dois últimos
 passos). Se o `doctor` disser "schema do ai-memory diferente do esperado", os
-jobs que leem o banco podem falhar nessa versão: volte com
-`ai-memory upgrade --version 3.2.0` (ou `ai-memory restore` do backup) e abra
-uma issue.
+jobs que leem o banco podem falhar nessa versão: abra uma issue. Para voltar, só trocar
+o binário não basta, porque a migração do banco não tem volta: é preciso o binário antigo
+**e** os dados de antes do upgrade. O passo a passo, com ensaio numa cópia, está em
+[ai-memory-upgrade.md](https://github.com/murilolol/muri-skills/blob/main/skills/muri-saver/references/ai-memory-upgrade.md).
 
 ## English quick reference
 

@@ -22,8 +22,7 @@ escolha de biblioteca de UI e protótipos rápidos. A skill principal
 (`emil-design-eng`) revisa código de UI com tabelas de antes/depois,
 detecta erros comuns de animação (curva de easing errada, animar ações de
 alta frequência) e aplica o framework do próprio Emil pra decidir o que
-deveria animar e a que velocidade. O pacote também inclui `animate`
-(constrói uma animação do zero), `review-animations` e `improve-animations`
+deveria animar e a que velocidade. O pacote também inclui `improve-animations`
 (audita animações existentes e devolve plano de correção).
 
 | | |

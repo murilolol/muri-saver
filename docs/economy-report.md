@@ -34,9 +34,11 @@ Proxy do peso de cada token na cota, porque o provedor não publica a fórmula:
 
 | Tipo | Peso | | Modelo | Fator |
 |---|---|---|---|---|
-| input | 1 | | Opus / Fable | 1 |
-| cache write 5 min / 1 h | 1,25 / 2 | | Sonnet | 0,6 |
-| cache read | 0,1 | | Haiku | 0,2 |
+| input | 1 | | Opus | 1 |
+| cache write 5 min / 1 h | 1,25 / 2 | | Sonnet | 0,5 |
+| cache read, Opus/Sonnet 5.5 e 5.6 | 0,05 | | Haiku | 0,2 |
+| cache read, Fable 5.1/5.2 | 0,025 | | Fable 5.2 | 2 |
+| cache read, demais | 0,1 | | demais Fable | 2,5 |
 | output | 5 | | | |
 
 As tabelas ficam no topo do script, pra ajustar quando os preços mudarem.
@@ -49,3 +51,33 @@ seja, o grosso não é o prefixo fixo (CLAUDE.md, skills), é **a quantidade de
 turnos por sessão**. As alavancas que sobram: delegar leitura e pesquisa de
 verdade, e sessões mais curtas: `/clear` com handoff do ai-memory em pontos naturais (ou
 `/compact`), que é o que o guarda de contexto lembra em 70% e 90% do ponto de compactação.
+
+## Antes e depois (ago a dez/2026)
+
+A tabela do README compara a conversa principal do autor em duas janelas:
+
+| | Antes | Depois |
+|---|---|---|
+| Período | 17/08 a 16/09/2026 | 30/11 a 30/12/2026 |
+| Turnos / sessões | 18.698 / 98 | 7.139 / 81 |
+| Modelo na maior parte | Sonnet 5 | Opus 5.5 e 5.6 |
+
+**Como foi medido.** Transcripts do Claude Code, um turno por `message.id`, com os pesos originais do
+kit nos dois lados (cache lido 0,1, entrada 1, cache gravado 1,25 ou 2, saída 5) e sem fator de modelo, para isolar
+o efeito do contexto. Retomada fria: mais de 1 h parado, contexto acima de 80k e mais da metade
+regravada. Releitura: `Read` do mesmo arquivo inteiro, sem `offset`, na mesma sessão.
+
+**O que isso não prova:**
+
+- Não é A/B. Modelos, projetos e versão do Claude Code mudaram junto. O ponto de compactação caiu (mediana de
+  541k para 367k), e hoje o padrão do próprio Claude Code nos modelos de 1M fica perto disso.
+- O resultado depende do preço usado. Pela [tabela oficial](https://platform.claude.com/docs/en/about-claude/pricing)
+  lida em 2026-12-30, o preço de API por turno cai 30% se os dois lados forem Sonnet 5 (leitura de cache a 0,1x), cai 18% se
+  forem Opus 5.6 (0,05x) e **sobe 12%** com os modelos usados de verdade. Preço de API não é a cota do plano, cuja fórmula não é pública.
+- Parte das regras já existia no fim da primeira janela, e parte do trabalho foi para subagentes.
+- O Claude Code apaga transcripts com mais de 30 dias por padrão (`cleanupPeriodDays`), então de meados de
+  setembro ao fim de novembro só restam pedaços, que ficaram fora. O gráfico de "Onde a cota vai" é de 22/09 a 22/10
+  e não pode mais ser refeito.
+
+**O que ainda dá para melhorar:** as retomadas frias pesam mais do que antes, e metade do gasto agora está em
+subagentes. Conferir o `subagentPromptCacheTtl` (1 h custa mais que os 5 min padrão) é o primeiro passo.

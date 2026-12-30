@@ -5,6 +5,21 @@ Todas as mudanças relevantes do muri-saver. Formato inspirado em
 
 ## [Unreleased]
 
+### Adicionado
+- README: tabela de antes e depois (ago e dez/2026), com o método e os limites em `docs/economy-report.md`.
+
+### Corrigido
+- `muri-economy-report.py`: o peso do cache read agora é por modelo (0,05 em Opus/Sonnet 5.5 e 5.6, 0,025
+  em Fable 5.1/5.2, 0,1 nos demais) e o fator passou de 0,6 para 0,5 no Sonnet e de 1 para 2 no Fable 5.2 e
+  2,5 nos demais Fable, conforme a tabela pública de preços da API (2026-12-30).
+- Modelos fora do ar nos padrões: a narrativa do vault e o shim usam `gemini-4-hydrogen-low` com reserva
+  `gemini-4-neon-low`, o `muri-delegate` usa `gemini-4-hydrogen-<effort>`, o enriquecimento usa
+  `claude-haiku-5-5` e o `ai-memory-llm-mode` usa `claude-sonnet-5-6`.
+- Docs: saiu a skill `animate`, que não existe mais no repositório do autor, e o rollback do ai-memory agora diz que
+  precisa dos dados antigos, não só do binário.
+- `guarda-destrutivo`: o corpo de heredoc entregue a um shell (`bash <<EOF`, `cat <<EOF | sh`) agora é checado.
+- `muri-delegate`: o `STATUS:` é lido também quando o delegado o escreve no fim de uma linha com texto.
+
 ## [3.4.0] — 2026-11-28
 
 ### Adicionado

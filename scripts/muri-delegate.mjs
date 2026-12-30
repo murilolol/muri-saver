@@ -85,7 +85,7 @@ ${o.brief}`;
 
 // Última linha STATUS: que o delegado escreveu; '?' quando ele ignorou o contrato.
 export function statusOf(text) {
-  const all = [...String(text).matchAll(/^\W*STATUS:\s*(DONE_WITH_CONCERNS|DONE|BLOCKED|NEEDS_CONTEXT)\b/gm)];
+  const all = [...String(text).matchAll(/\bSTATUS:\s*(DONE_WITH_CONCERNS|DONE|BLOCKED|NEEDS_CONTEXT)\b/g)];
   return all.length ? all.at(-1)[1] : '?';
 }
 
@@ -145,7 +145,7 @@ function main() {
   if (o.agent === 'gemini') {
     const agy = bin('agy');
     if (!agy) die('agy (Antigravity CLI) não encontrado no PATH');
-    model ||= `gemini-3.8-flash-${o.effort}`;
+    model ||= `gemini-4-hydrogen-${o.effort}`;
     const line = JSON.stringify({ event: 'user', message: { role: 'user', content: prompt } });
     const r = spawnSync(agy.cmd, [...agy.pre, '--input-format', 'stream-json', '--output-format', 'stream-json', '--model', model, '--print-timeout', `${o.timeout}s`], {
       cwd: o.dir, env, input: `${line}\n`, encoding: 'utf8', timeout: (o.timeout + 30) * 1000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024, windowsHide: true,

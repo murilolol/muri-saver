@@ -59,7 +59,7 @@ const porcentoTurnos = Math.round((dados.acima250k.turnos / dados.acima250k.turn
 const milTurnos = lang => numero(dados.acima250k.turnosTotal / 1000, lang, 1) + (lang === 'pt' ? ' mil' : 'k');
 const gasto250k = dados.faixas.find(f => f.destaque).gasto;
 
-// Barra com o topo arredondado (mesmo desenho dos gráficos do interfef2026).
+// Barra com o topo arredondado.
 const barra = (x, largura, base, altura) => {
   const r = Math.min(5, altura), topo = base - altura;
   return `M${x},${base} V${topo + r} Q${x},${topo} ${x + r},${topo} H${x + largura - r} Q${x + largura},${topo} ${x + largura},${topo + r} V${base} Z`;
@@ -192,6 +192,12 @@ const picture = (nome, lang, alt) => `<picture>
   <img src="${arquivo(nome, 'claro', lang)}" width="100%" alt="${alt}">
 </picture>`;
 
+const tabelaAntesDepois = lang => [
+  lang === 'pt' ? '| | Antes do kit (17/08 a 16/09) | Com o kit (30/11 a 30/12) |' : '| | Before the kit (Aug 17 to Sep 16) | With the kit (Nov 30 to Dec 30) |',
+  '|---|---:|---:|',
+  ...dados.antesDepois.linhas.map(l => `| ${l[lang].join(' | ')} |`),
+].join('\n');
+
 function substituirBloco(texto, nome, conteudo) {
   const inicio = `<!-- gerado:${nome} -->`, fim = `<!-- /gerado:${nome} -->`;
   const a = texto.indexOf(inicio), b = texto.indexOf(fim);
@@ -213,6 +219,7 @@ for (const lang of ['pt', 'en']) {
   let texto = await fs.readFile(readme, 'utf8');
   texto = substituirBloco(texto, 'banner', picture('banner', lang, altBanner(lang)));
   texto = substituirBloco(texto, 'cota', picture('cota', lang, altCota(lang)));
+  texto = substituirBloco(texto, 'antes-depois', `\n${tabelaAntesDepois(lang)}\n`);
   texto = substituirBloco(texto, 'achados', picture('achados', lang, altAchados(lang)));
   await fs.writeFile(readme, texto);
 }

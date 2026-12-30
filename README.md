@@ -122,6 +122,30 @@ Trinta dias de uso medidos turno a turno mostraram que o problema não é a esco
 
 Daí a status line que mede o contexto contra o ponto de compactação, o guarda de contexto e o `autoCompactWindow` de cada perfil de plano (abaixo).
 
+### Funcionou? Antes e depois
+
+Comparei duas janelas de cerca de 30 dias do meu uso em 2026, com os mesmos pesos: uma antes de o kit existir e a mais recente.
+
+<!-- gerado:antes-depois -->
+
+| | Antes do kit (17/08 a 16/09) | Com o kit (30/11 a 30/12) |
+|---|---:|---:|
+| Contexto médio por turno | 352k | 179k |
+| Turnos acima de 250k | 60% | 23% |
+| Gasto nesses turnos | 77% | 31% |
+| **Gasto por turno (tokens-eq)** | **45,5k** | **31,8k (−30%)** |
+| Preço de API por turno, mesmo modelo (Opus 5.6) nos dois lados | US$ 0,113 | US$ 0,093 (−18%) |
+| Preço de API por turno, com os modelos que usei | US$ 0,092 | US$ 0,103 (+12%) |
+| Maior sessão | 2.465 turnos | 470 turnos |
+| Screenshots × leituras de texto da página | 598 × 64 | 35 × 91 |
+| Releituras do mesmo arquivo inteiro | 27% | 21% |
+| Piorou: gasto em retomadas com cache frio | 2,5% | 6,1% |
+| Cresceu: parte do gasto total em subagentes | 9% | 50% |
+
+<!-- /gerado:antes-depois -->
+
+Com o mesmo modelo dos dois lados, cada turno ficou **de 18% a 30% mais barato**, conforme o preço da leitura de cache. Na prática o turno saiu 12% mais caro, porque troquei o Sonnet 5 pelo Opus: o contexto menor pagou só parte da troca. É uma estimativa, não um teste A/B: os modelos, os projetos e o próprio Claude Code mudaram no período, e parte da queda vem de compactar mais cedo, que hoje também é o padrão dele. A tabela é da conversa principal, menos a última linha: os subagentes assumiram parte do trabalho. Método e limites no [relatório de economia](docs/economy-report.md#antes-e-depois-ago-a-dez2026).
+
 ## Plano do Claude e contexto
 
 **A janela vem do modelo, não do plano.** Os modelos mais novos rodam com 1M de contexto em qualquer plano pago; outros têm 500K ou 200K. O ponto em que o Claude Code compacta vem do `autoCompactWindow` do seu `settings.json` (sem ele, perto de 967k num modelo de 1M). **O plano define a cota:**
@@ -289,7 +313,7 @@ A lista curada das companheiras, com instalação, créditos e a colisão do `pr
 | Skill | Fonte | Pra quê |
 |---|---|---|
 | `impeccable` | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | Desenhar, criticar e polir interface |
-| `emil-design-eng`, `animate` | [emilkowalski/skills](https://github.com/emilkowalski/skills) | Polimento de UI e decisões de motion |
+| `emil-design-eng` | [emilkowalski/skills](https://github.com/emilkowalski/skills) | Polimento de UI e decisões de motion |
 | `design-taste-frontend` | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | Front-end sem cara de template |
 | `frontend-design` | [anthropics/skills](https://github.com/anthropics/skills) | Direção visual intencional |
 | `web-design-guidelines` | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | Revisão contra as Web Interface Guidelines |

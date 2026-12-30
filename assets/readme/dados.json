@@ -19,6 +19,22 @@
     { "valor": 28, "sufixo": { "pt": " mi", "en": "M" }, "pt": ["tokens em 4 loops", "sem confirmação"], "en": ["tokens in 4 loops", "nobody confirmed"] },
     { "valor": 64, "pt": ["retomadas com cache frio:", "33,5 mi tokens-eq"], "en": ["cold-cache resumes:", "33.5M tokens-eq"] }
   ],
+  "antesDepois": {
+    "_fonte": "Transcripts do autor, conversa principal, deduplicados por message.id em 2026-12-30. Antes: 17/08 a 16/09/2026 (18.698 turnos, 98 sessões; o kit saiu em 23/09). Depois: 30/11 a 30/12/2026 (7.139 turnos, 81 sessões). Mesmos pesos nos dois períodos, sem fator de modelo. Método e limites em docs/economy-report.md.",
+    "linhas": [
+      { "pt": ["Contexto médio por turno", "352k", "179k"], "en": ["Average context per turn", "352k", "179k"] },
+      { "pt": ["Turnos acima de 250k", "60%", "23%"], "en": ["Turns above 250k", "60%", "23%"] },
+      { "pt": ["Gasto nesses turnos", "77%", "31%"], "en": ["Spend on those turns", "77%", "31%"] },
+      { "pt": ["**Gasto por turno (tokens-eq)**", "**45,5k**", "**31,8k (−30%)**"], "en": ["**Spend per turn (tokens-eq)**", "**45.5k**", "**31.8k (−30%)**"] },
+      { "pt": ["Preço de API por turno, mesmo modelo (Opus 5.6) nos dois lados", "US$ 0,113", "US$ 0,093 (−18%)"], "en": ["API price per turn, same model (Opus 5.6) on both sides", "$0.113", "$0.093 (−18%)"] },
+      { "pt": ["Preço de API por turno, com os modelos que usei", "US$ 0,092", "US$ 0,103 (+12%)"], "en": ["API price per turn, with the models I actually used", "$0.092", "$0.103 (+12%)"] },
+      { "pt": ["Maior sessão", "2.465 turnos", "470 turnos"], "en": ["Longest session", "2,465 turns", "470 turns"] },
+      { "pt": ["Screenshots × leituras de texto da página", "598 × 64", "35 × 91"], "en": ["Screenshots vs. page text reads", "598 vs. 64", "35 vs. 91"] },
+      { "pt": ["Releituras do mesmo arquivo inteiro", "27%", "21%"], "en": ["Whole-file reads that were re-reads", "27%", "21%"] },
+      { "pt": ["Piorou: gasto em retomadas com cache frio", "2,5%", "6,1%"], "en": ["Got worse: spend on cold-cache resumes", "2.5%", "6.1%"] },
+      { "pt": ["Cresceu: parte do gasto total em subagentes", "9%", "50%"], "en": ["Grew: share of total spend in subagents", "9%", "50%"] }
+    ]
+  },
   "latencia": [
     { "pt": "guarda de contexto", "en": "context guard", "ms": 40 },
     { "pt": "Stop do vault", "en": "vault Stop", "ms": 60 },

@@ -51,7 +51,7 @@ Everything lives in `~/.claude/muri-saver.json`; `--update` keeps what you edit:
   "timezone": "Europe/Lisbon",
   "language": "en",
   "plan": "pro",
-  "llm": { "narrative": ["agy:gemini-4-argon-high", "gemini-api:gemini-2.5-flash"], "shim": true },
+  "llm": { "narrative": ["agy:gemini-4-hydrogen-low", "gemini-api:gemini-2.5-flash"], "shim": true },
   "narrative": { "intervalMinutes": 15 },
   "jobs": ["finalize-idle", "reprocess-parked"]
 }

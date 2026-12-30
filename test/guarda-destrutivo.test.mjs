@@ -28,6 +28,7 @@ test('nega comandos destrutivos, com motivo em PT e instrução de MURI_OK=1', {
     'find . -name x -delete', 'echo ok; git branch -D x',
     'git branch --delete --force feat', 'git branch -d -f feat', 'git branch -df feat', 'git branch -fd feat',
     '\\rm -rf x', 'git push --mirror', 'git checkout -f main', 'git switch -f main', 'git switch --discard-changes main', 'git restore .', 'git restore --staged --worktree .', 'git restore --worktree --staged .', 'git restore --staged -W .',
+    'bash <<EOF\nrm -rf x\nEOF', "cat <<'EOF' | sh\ngit reset --hard\nEOF",
     'MURI_OK=1 echo $(rm -rf x)', 'MURI_OK=1 echo `git reset --hard`',
   ];
   for (const c of sim) nega(c);

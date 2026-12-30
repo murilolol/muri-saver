@@ -122,6 +122,30 @@ Thirty days of usage measured turn by turn showed the problem isn't model choice
 
 Hence the status line that measures context against the compaction point, the context guard and the `autoCompactWindow` of each plan profile (below).
 
+### Did it work? Before and after
+
+I compared two windows of about 30 days of my own 2026 usage, with the same weights: one from before the kit existed and the most recent one.
+
+<!-- gerado:antes-depois -->
+
+| | Before the kit (Aug 17 to Sep 16) | With the kit (Nov 30 to Dec 30) |
+|---|---:|---:|
+| Average context per turn | 352k | 179k |
+| Turns above 250k | 60% | 23% |
+| Spend on those turns | 77% | 31% |
+| **Spend per turn (tokens-eq)** | **45.5k** | **31.8k (−30%)** |
+| API price per turn, same model (Opus 5.6) on both sides | $0.113 | $0.093 (−18%) |
+| API price per turn, with the models I actually used | $0.092 | $0.103 (+12%) |
+| Longest session | 2,465 turns | 470 turns |
+| Screenshots vs. page text reads | 598 vs. 64 | 35 vs. 91 |
+| Whole-file reads that were re-reads | 27% | 21% |
+| Got worse: spend on cold-cache resumes | 2.5% | 6.1% |
+| Grew: share of total spend in subagents | 9% | 50% |
+
+<!-- /gerado:antes-depois -->
+
+With the same model on both sides, each turn got **18% to 30% cheaper**, depending on the cache-read price. In practice a turn cost 12% more, because I moved from Sonnet 5 to Opus: the smaller context paid for only part of that switch. It is an estimate, not an A/B test: the models, the projects and Claude Code itself changed in between, and part of the drop comes from compacting earlier, which is now its default too. The table covers the main conversation, except for the last row: subagents took over part of the work. Method and limits in the [economy report](docs/economy-report.md#antes-e-depois-ago-a-dez2026) (PT).
+
 ## Claude plan and context
 
 **The window comes from the model, not the plan.** The newest models run with 1M context on any paid plan; others have 500K or 200K. The point where Claude Code compacts comes from the `autoCompactWindow` in your `settings.json` (without it, around 967k on a 1M model). **The plan sets the quota:**
@@ -289,7 +313,7 @@ The curated list of companion skills, with install commands, credits and the `pr
 | Skill | Source | What for |
 |---|---|---|
 | `impeccable` | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | Design, critique and polish interfaces |
-| `emil-design-eng`, `animate` | [emilkowalski/skills](https://github.com/emilkowalski/skills) | UI polish and motion decisions |
+| `emil-design-eng` | [emilkowalski/skills](https://github.com/emilkowalski/skills) | UI polish and motion decisions |
 | `design-taste-frontend` | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | Front-end that doesn't look templated |
 | `frontend-design` | [anthropics/skills](https://github.com/anthropics/skills) | Intentional visual direction |
 | `web-design-guidelines` | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | Review against the Web Interface Guidelines |

@@ -62,7 +62,7 @@ Tudo fica em `~/.claude/muri-saver.json`. O `--update` preserva o que você edit
   "plan": "pro",
   "agents": ["claude", "codex", "antigravity"],
   "llm": {
-    "narrative": ["agy:gemini-4-argon-high", "gemini-api:gemini-2.5-flash"],
+    "narrative": ["agy:gemini-4-hydrogen-low", "gemini-api:gemini-2.5-flash"],
     "apiKeyFile": "~/.config/muri-saver/llm.env",
     "shim": true
   },

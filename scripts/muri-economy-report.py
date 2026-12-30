@@ -83,11 +83,15 @@ VAULT_OUT = os.path.join(os.path.expanduser(_vault), "overview", "economia") if 
 # muri-saver.json ou --cutoff.
 DEFAULT_CUTOFF = (CFG.get("economy") or {}).get("cutoff")
 
-# Preço relativo por tipo de token (input = 1), igual em todos os modelos.
+# Preço relativo por tipo de token (input = 1). O cache read muda por modelo
+# (CACHE_READ_WEIGHTS; "cache_read" aqui é o padrão dos demais).
+# https://platform.claude.com/docs/en/about-claude/pricing (visto em 2026-12-30)
 TOKEN_WEIGHTS = {"input": 1.0, "cache_write_5m": 1.25, "cache_write_1h": 2.0,
                  "cache_read": 0.1, "output": 5.0}
-# Fator do modelo em relação ao Opus (aproximado; ajuste se os preços mudarem).
-MODEL_FACTORS = {"opus": 1.0, "fable": 1.0, "sonnet": 0.6, "haiku": 0.2}
+CACHE_READ_WEIGHTS = ((r"(opus|sonnet)-5-[56](?!\d)", 0.05), (r"(fable|mythos)-5-[12](?!\d)", 0.025))
+# Fator do modelo em relação ao Opus 5.5/5.6 (aproximado; ajuste se os preços mudarem).
+# Vale a primeira chave contida no nome: a versão específica vem antes da família.
+MODEL_FACTORS = {"opus": 1.0, "fable-5-2": 2.0, "mythos-5-2": 2.0, "fable": 2.5, "mythos": 2.5, "sonnet": 0.5, "haiku": 0.2}
 CHARS_PER_TOKEN = 4
 DIAS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
 
@@ -102,6 +106,14 @@ def model_factor(model):
         if key in m:
             return f
     return 1.0
+
+
+def cache_read_weight(model):
+    m = (model or "").lower()
+    for pattern, weight in CACHE_READ_WEIGHTS:
+        if re.search(pattern, m):
+            return weight
+    return TOKEN_WEIGHTS["cache_read"]
 
 
 def short_model(model):
@@ -243,7 +255,8 @@ def load_turns(since):
 
 
 def eq_tokens(t):
-    base = sum(t[k] * w for k, w in TOKEN_WEIGHTS.items())
+    base = sum(t[k] * w for k, w in TOKEN_WEIGHTS.items() if k != "cache_read")
+    base += t["cache_read"] * cache_read_weight(t["model"])
     return base * model_factor(t["model"])
 
 
@@ -356,7 +369,8 @@ def build_report(days, cutoff):
     L.append(f"# Economia real — {now.astimezone(TZ):%d/%m/%Y %H:%M} ({CFG.get('timezone') or 'fuso local'})")
     L.append("")
     L.append(f"Período: últimos {days} dias (desde {brt(since)}). Tokens-eq = peso estimado na cota "
-             f"(input 1, cache write 1,25/2, cache read 0,1, output 5; Sonnet 0,6, Haiku 0,2).")
+             f"(input 1, cache write 1,25/2, output 5; cache read 0,05 em Opus/Sonnet 5.5 e 5.6, "
+             f"0,025 em Fable 5.1/5.2, 0,1 nos demais; Sonnet 0,5, Haiku 0,2, Fable 5.2 2, demais Fable 2,5).")
     L.append("")
 
     # 1. Cota agora
@@ -453,8 +467,9 @@ def build_report(days, cutoff):
         delta = min(mb - ma, minb - mina)
         med_turns = statistics.median(n for _, n in before + after)
         sess_week = len([1 for t in first.values() if t["ts"] >= since]) * 7 / days
-        # O prefixo fixo é gravado no cache 1x (peso 2, TTL 1h) e lido nos demais turnos (0,1).
-        per_session = delta * (TOKEN_WEIGHTS["cache_write_1h"] + TOKEN_WEIGHTS["cache_read"] * (med_turns - 1))
+        # O prefixo fixo é gravado no cache 1x (peso 2, TTL 1h) e lido nos demais turnos (peso do modelo).
+        read_w = statistics.mean(cache_read_weight(t["model"]) for t in first.values())
+        per_session = delta * (TOKEN_WEIGHTS["cache_write_1h"] + read_w * (med_turns - 1))
         per_week = per_session * sess_week
         L.append(f"Só sessões Opus principais; corte em {brt(cut)}.")
         L.append("")

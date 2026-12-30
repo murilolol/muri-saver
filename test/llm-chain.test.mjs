@@ -32,7 +32,7 @@ function fakeOpenAi() {
 }
 
 test('parseEntry understands kind:model@timeout and the legacy "api:" prefix', () => {
-  assert.deepEqual(llm.parseEntry('agy:gemini-4-argon-high@60'), { kind: 'agy', model: 'gemini-4-argon-high', timeoutMs: 60000, key: 'agy:gemini-4-argon-high' });
+  assert.deepEqual(llm.parseEntry('agy:gemini-4-hydrogen-low@60'), { kind: 'agy', model: 'gemini-4-hydrogen-low', timeoutMs: 60000, key: 'agy:gemini-4-hydrogen-low' });
   assert.equal(llm.parseEntry('api:gemini-2.5-flash').kind, 'gemini-api');
   assert.equal(llm.parseEntry('nada'), null);
   assert.equal(llm.parseEntry('foo:bar'), null);
@@ -45,8 +45,8 @@ test('resolveChain: env beats config beats default; "off" empties it; backfill u
   assert.ok(llm.resolveChain('aiMemory', {}).length >= 3, 'default aiMemory chain');
   process.env.MURI_SAVER_NARRATIVE_CHAIN = 'off';
   assert.deepEqual(llm.resolveChain('narrative', cfg), []);
-  process.env.MURI_SAVER_NARRATIVE_CHAIN = 'claude:claude-haiku-4-5';
-  assert.deepEqual(llm.resolveChain('narrative', cfg).map((e) => e.key), ['claude:claude-haiku-4-5']);
+  process.env.MURI_SAVER_NARRATIVE_CHAIN = 'claude:claude-haiku-5-5';
+  assert.deepEqual(llm.resolveChain('narrative', cfg).map((e) => e.key), ['claude:claude-haiku-5-5']);
   delete process.env.MURI_SAVER_NARRATIVE_CHAIN;
 });
 

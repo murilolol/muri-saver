@@ -29,7 +29,7 @@ import { envValue } from '../hooks/muri-llm.mjs';
 const MODES = {
   chain: { provider: 'openai-compat', model: 'muri-chain', baseUrl: true, note: 'cadeia do muri-saver via shim local' },
   gemini: { provider: 'gemini', model: 'gemini-2.5-flash', keyVar: 'GEMINI_API_KEY', note: 'Gemini 2.5 Flash direto (sem shim)' },
-  anthropic: { provider: 'anthropic-oauth', model: 'claude-sonnet-5-5', keyVar: 'ANTHROPIC_OAUTH_TOKEN', note: 'Claude via OAuth, consome a cota do plano Claude Code' },
+  anthropic: { provider: 'anthropic-oauth', model: 'claude-sonnet-5-6', keyVar: 'ANTHROPIC_OAUTH_TOKEN', note: 'Claude via OAuth, consome a cota do plano Claude Code' },
   off: { provider: null, note: 'sem LLM' },
 };
 

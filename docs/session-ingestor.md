@@ -199,7 +199,7 @@ real em [`examples/vault/`](../examples/vault/).
 | `--export-dir <pasta>` | Só exporta Markdown avulso (ignora vault e `ai-memory`) |
 | `--enrich` | Narrativa + taxonomia via `claude -p` (Haiku) nas sessões substanciais |
 | `--enrich-limit <N>` | Máximo de sessões enriquecidas por rodada (padrão: 10) |
-| `--enrich-model <modelo>` | Modelo do enriquecimento (padrão: `claude-haiku-4-5-20251001`) |
+| `--enrich-model <modelo>` | Modelo do enriquecimento (padrão: `claude-haiku-5-5`) |
 | `--timezone <IANA>` | Fuso dos nomes de arquivo (padrão: o do `muri-saver.json`, senão o do sistema) |
 | `--dry-run` | Só lista o que seria feito, não escreve nada |
 | `--force` | Reimporta mesmo se já estiver no cache |
